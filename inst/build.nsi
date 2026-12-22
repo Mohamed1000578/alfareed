@@ -651,6 +651,8 @@ SectionEnd
 Section "Uninstall"
   ; نقفل البرنامج قبل الحذف، وإلا الملفات هتفضل مقفولة
   Call un.KillApp
+  ; شاشة الإزالة: بلا أسماء ملفات من أول سطر
+  SetDetailsPrint none
   Delete "$DESKTOP\${APPNAME}.lnk"
   Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"
   RMDir "$SMPROGRAMS\${APPNAME}"

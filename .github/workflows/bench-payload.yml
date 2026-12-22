@@ -31,43 +31,48 @@ jobs:
           "payload files: $($files.Count)"
           "payload MB: $([math]::Round((($files | Measure-Object Length -Sum).Sum)/1MB,1))"
 
-      - name: Build the three payload variants
+      - name: Build the two payload variants
         shell: pwsh
         run: |
           $p = Join-Path $env:RUNNER_TEMP 'payload'
           $sz = 'C:\Program Files\7-Zip\7za.exe'
-          if (-not (Test-Path $sz)) { curl.exe -sSL -o $sz 'https://www.7-zip.org/a/7za920.zip' ; Expand-Archive -Path $sz -DestinationPath "$env:RUNNER_TEMP\7za" -Force; $sz = Join-Path $env:RUNNER_TEMP '7za\7za.exe' }
+          if (-not (Test-Path $sz)) {
+            curl.exe -sSL -o "$env:RUNNER_TEMP\7za.zip" 'https://www.7-zip.org/a/7za920.zip'
+            Expand-Archive -Path "$env:RUNNER_TEMP\7za.zip" -DestinationPath "$env:RUNNER_TEMP\7zax" -Force
+            $sz = (Get-ChildItem "$env:RUNNER_TEMP\7zax" -Recurse -Filter '7za.exe' | Select-Object -First 1).FullName
+          }
           "7za: $sz"
           & $sz a -t7z "$env:RUNNER_TEMP\payload-lzma2.7z" "$p\*" -m0=lzma2 -mx=5 -mmt=on -bso0 -bsp0 | Out-Null
           & $sz a -t7z "$env:RUNNER_TEMP\payload-store.7z" "$p\*" -m0=copy -mmt=on -bso0 -bsp0 | Out-Null
           "lzma2 MB: $([math]::Round((Get-Item "$env:RUNNER_TEMP\payload-lzma2.7z").Length/1MB,1))"
           "store MB: $([math]::Round((Get-Item "$env:RUNNER_TEMP\payload-store.7z").Length/1MB,1))"
           foreach ($v in @('lzma2','store')) {
-            $nsi = @"
-Unicode true
-Name "bench-$v"
-OutFile "$env:RUNNER_TEMP\bench-$v.exe"
-InstallDir "`$LOCALAPPDATA\Programs\الفريد"
-RequestExecutionLevel user
-SetCompressor zlib
-Section
-  SetDetailsPrint none
-  InitPluginsDir
-  File /oname=`$PLUGINSDIR\7za.exe "$sz"
-  File /oname=`$PLUGINSDIR\payload.7z "$env:RUNNER_TEMP\payload-$v.7z"
-  nsExec::ExecToStack '"`$PLUGINSDIR\7za.exe" x "`$PLUGINSDIR\payload.7z" -o"`$INSTDIR" -y -bso0 -bsp0'
-  Pop `$0
-  Pop `$1
-  IfFileExists "`$INSTDIR\alfareed.pyw" 0 fail
-  Goto done
-  fail:
-  Abort "extract failed `$0 `$1"
-  done:
-SectionEnd
-"@
-            [System.IO.File]::WriteAllText("$env:RUNNER_TEMP\bench-$v.nsi", $nsi, (New-Object System.Text.UTF8Encoding($true)))
-            & "C:\Program Files (x86)\NSIS\makensis.exe" "$env:RUNNER_TEMP\bench-$v.nsi" | Select-Object -Last 2
-            "built bench-$v: $([math]::Round((Get-Item "$env:RUNNER_TEMP\bench-$v.exe").Length/1MB,1)) MB"
+            $lines = @(
+              'Unicode true',
+              ('Name "bench-' + $v + '"'),
+              ('OutFile "' + $env:RUNNER_TEMP + '\bench-' + $v + '.exe"'),
+              'InstallDir "$LOCALAPPDATA\Programs\الفريد"',
+              'RequestExecutionLevel user',
+              'SetCompressor zlib',
+              'Section',
+              '  SetDetailsPrint none',
+              '  InitPluginsDir',
+              ('  File /oname=$PLUGINSDIR\7za.exe "' + $sz + '"'),
+              ('  File /oname=$PLUGINSDIR\payload.7z "' + $env:RUNNER_TEMP + '\payload-' + $v + '.7z"'),
+              '  nsExec::ExecToStack ''"$PLUGINSDIR\7za.exe" x "$PLUGINSDIR\payload.7z" -o"$INSTDIR" -y -bso0 -bsp0''',
+              '  Pop $0',
+              '  Pop $1',
+              '  IfFileExists "$INSTDIR\alfareed.pyw" 0 fail',
+              '  Goto done',
+              '  fail:',
+              '  Abort "extract failed"',
+              '  done:',
+              'SectionEnd'
+            )
+            $nsi = $env:RUNNER_TEMP + '\bench-' + $v + '.nsi'
+            [System.IO.File]::WriteAllLines($nsi, $lines, (New-Object System.Text.UTF8Encoding($true)))
+            & "C:\Program Files (x86)\NSIS\makensis.exe" $nsi | Select-Object -Last 2
+            "built bench-$v: $([math]::Round((Get-Item ($env:RUNNER_TEMP + '\bench-' + $v + '.exe')).Length/1MB,1)) MB"
           }
 
       - name: Time each variant twice
@@ -83,11 +88,11 @@ SectionEnd
             $files = @(Get-ChildItem $root -Recurse -File -ErrorAction SilentlyContinue)
             "{0,-10} {1,7:N1} s   files={2}" -f $name, $sw.Elapsed.TotalSeconds, $files.Count
           }
-          "run 1 (cold)"
+          "run 1"
           TimeOne 'published' "$env:RUNNER_TEMP\published.exe"
           TimeOne 'lzma2' "$env:RUNNER_TEMP\bench-lzma2.exe"
           TimeOne 'store' "$env:RUNNER_TEMP\bench-store.exe"
-          "run 2 (warm)"
+          "run 2"
           TimeOne 'published' "$env:RUNNER_TEMP\published.exe"
           TimeOne 'lzma2' "$env:RUNNER_TEMP\bench-lzma2.exe"
           TimeOne 'store' "$env:RUNNER_TEMP\bench-store.exe"

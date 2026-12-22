@@ -38,7 +38,9 @@ jobs:
           $env:ALF_ROOT = $root
           $env:PYTHONPATH = $root
           $env:PYTHONIOENCODING = 'utf-8'
-          & (Join-Path $root 'python\python.exe') (Join-Path $PWD 'inst\dl_models.py') 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\dl.txt"
+          Copy-Item 'inst\dl_models.py' (Join-Path $root 'dl_models.py') -Force
+          Copy-Item 'inst\pick_voice.py' (Join-Path $root 'pick_voice.py') -Force
+          & (Join-Path $root 'python\python.exe') (Join-Path $root 'dl_models.py') $root 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\dl.txt"
           "dl exit: $LASTEXITCODE"
           $global:LASTEXITCODE = 0
 
@@ -57,7 +59,7 @@ jobs:
           $env:ALF_ROOT = $root
           $env:PYTHONPATH = $root
           $env:PYTHONIOENCODING = 'utf-8'
-          $voice = (& (Join-Path $root 'python\python.exe') (Join-Path $PWD 'inst\pick_voice.py') 2>$null) -join ''
+          $voice = (& (Join-Path $root 'python\python.exe') (Join-Path $root 'pick_voice.py') $root 2>$null) -join ''
           "voice: $voice"
           $tools = @(
             @{ k='fast'; kind='pymss'; model='leap_voc'; input=$speech },

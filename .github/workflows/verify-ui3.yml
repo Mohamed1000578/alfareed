@@ -1,0 +1,102 @@
+name: verify-ui3
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerui3.txt'
+permissions:
+  contents: read
+
+jobs:
+  gui:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+      PYTHONIOENCODING: utf-8
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\setup.exe" $a.url
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S" -PassThru
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw 'installer hung' }
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          "installed"
+          $global:LASTEXITCODE = 0
+      - name: Install UIA helper
+        shell: pwsh
+        run: |
+          python -m pip install --quiet uiautomation
+          "pip done"
+          $global:LASTEXITCODE = 0
+      - name: Drive the real button flow
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          Copy-Item 'inst\sample.wav' (Join-Path $env:RUNNER_TEMP 'speech.wav') -Force
+          $p = Start-Process -FilePath (Join-Path $root 'python\python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -PassThru -WorkingDirectory $root
+          Start-Sleep -Seconds 30
+          python inst\ui_flow3.py $root (Join-Path $env:RUNNER_TEMP 'speech.wav') 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\ui3.txt"
+          "flow exit: $LASTEXITCODE"
+          $global:LASTEXITCODE = 0
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+  offline:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+      PYTHONIOENCODING: utf-8
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\setup.exe" $a.url
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S" -PassThru
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw 'installer hung' }
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          "installed"
+          $global:LASTEXITCODE = 0
+      - name: Wipe local state, block network, launch
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $nv = Join-Path $env:LOCALAPPDATA 'alfareed'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          foreach ($d in @($nv, $data)) { if (Test-Path $d) { Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue } }
+          "wiped: nvda=$(-not (Test-Path $nv)) data=$(-not (Test-Path $data))"
+          $py = Join-Path $root 'python\python.exe'
+          $pyw = Join-Path $root 'python\pythonw.exe'
+          foreach ($r in @(@('o',$py), @('o',$pyw), @('i',$py), @('i',$pyw))) {
+            netsh advfirewall firewall add rule name="alfb-$($r[0])-$([System.IO.Path]::GetFileName($r[1]))" dir=$(if($r[0] -eq 'o'){'out'}else{'in'}) program="$($r[1])" action=block | Out-Null
+          }
+          "blocked"
+          $p = Start-Process -FilePath $py -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -PassThru -WorkingDirectory $root
+          Start-Sleep -Seconds 50
+          "alive: $((Get-Process -Id $p.Id -ErrorAction SilentlyContinue) -ne $null)"
+          $dll = Join-Path $nv 'nvda\nvdaControllerClient64.dll'
+          "nvda dll after offline run: $([bool](Test-Path $dll)) size=$(if (Test-Path $dll) { (Get-Item $dll).Length } else { 0 })"
+          $d = @(Get-ChildItem $data -Recurse -File -ErrorAction SilentlyContinue)
+          "data files: $($d.Count) bytes: $(($d | Measure-Object Length -Sum).Sum)"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          Get-ChildItem $data -Recurse -Include *.log -ErrorAction SilentlyContinue | ForEach-Object { Select-String -Path $_.FullName -Pattern 'NVDA|المخزن|تنزيل|جاهز|تعذّر' -ErrorAction SilentlyContinue } | Select-Object -Last 20 | ForEach-Object { "  log: $($_.Line)" }
+          netsh advfirewall firewall delete rule name="alfb-o-python.exe" | Out-Null
+          netsh advfirewall firewall delete rule name="alfb-o-pythonw.exe" | Out-Null
+          netsh advfirewall firewall delete rule name="alfb-i-python.exe" | Out-Null
+          netsh advfirewall firewall delete rule name="alfb-i-pythonw.exe" | Out-Null
+          "unblocked"
+          $global:LASTEXITCODE = 0

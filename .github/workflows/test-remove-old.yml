@@ -30,17 +30,22 @@ jobs:
           $src = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           $old = Join-Path $env:ProgramFiles 'الفريد'
           Copy-Item $src $old -Recurse -Force
-          New-Item -Path 'HKLM:\Software\Alfareed' -Force | Out-Null
-          Set-ItemProperty -Path 'HKLM:\Software\Alfareed' -Name 'InstallLocation' -Value $old
-          $un = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\الفريد'
+          $un = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SoloApp'
           New-Item -Path $un -Force | Out-Null
           Set-ItemProperty -Path $un -Name 'DisplayName' -Value 'الفريد'
           Set-ItemProperty -Path $un -Name 'InstallLocation' -Value $old
+          Set-ItemProperty -Path $un -Name 'UninstallString' -Value ('powershell -File "' + (Join-Path $old 'uninstall.ps1') + '"')
+          $un2 = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SawtShams'
+          New-Item -Path $un2 -Force | Out-Null
+          Set-ItemProperty -Path $un2 -Name 'DisplayName' -Value 'فصل الصوت'
+          Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'AlFareed' -Value (Join-Path $old 'alfareed.vbs')
+          $oldData = Join-Path $env:LOCALAPPDATA 'Solo'
+          New-Item -ItemType Directory -Force -Path $oldData | Out-Null
+          'x' | Out-File (Join-Path $oldData 'settings.txt')
           schtasks /Create /TN "الفريد تلقائي" /TR "cmd /c exit" /SC ONLOGON /F | Out-Null
           "prepared old-style install"
           "program files dir: $(Test-Path $old)"
-          "HKLM key: $(Test-Path 'HKLM:\Software\Alfareed')"
-          "uninstall key: $(Test-Path $un)"
+          "legacy uninstall key: $(Test-Path $un)"
           "task: $((schtasks /Query /TN 'الفريد تلقائي' 2>$null | Select-String 'الفريد').Count)"
 
       - name: Run removal tool as admin
@@ -67,8 +72,10 @@ jobs:
           Check 'Program Files dir gone' (-not (Test-Path (Join-Path $env:ProgramFiles 'الفريد')))
           Check 'LocalAppData install gone' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\الفريد')))
           Check 'LocalAppData data gone' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'الفريد')))
-          Check 'HKLM Software\Alfareed gone' (-not (Test-Path 'HKLM:\Software\Alfareed'))
-          Check 'HKLM uninstall key gone' (-not (Test-Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\الفريد'))
+          Check 'legacy SoloApp key gone' (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SoloApp'))
+          Check 'legacy SawtShams key gone' (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SawtShams'))
+          Check 'legacy data dir gone' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Solo')))
+          Check 'Run value gone' (-not ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).AlFareed))
           Check 'HKCU Software\Alfareed gone' (-not (Test-Path 'HKCU:\Software\Alfareed'))
           Check 'desktop shortcut gone' (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'الفريد.lnk')))
           Check 'start menu gone' (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'الفريد')))

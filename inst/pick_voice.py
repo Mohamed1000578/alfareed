@@ -7,7 +7,7 @@ from alf import ttsengine
 vs = ttsengine.voices() or []
 key = ''
 for v in vs:
-    key = v.get('key') if isinstance(v, dict) else v
+    key = v[0] if isinstance(v, (tuple, list)) else (v.get('key') if isinstance(v, dict) else v)
     if key:
         break
 sys.stdout.write(str(key or ''))

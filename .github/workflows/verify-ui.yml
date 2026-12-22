@@ -1,0 +1,120 @@
+name: verify-ui
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerui.txt'
+permissions:
+  contents: read
+
+jobs:
+  gui:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+      PYTHONIOENCODING: utf-8
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\setup.exe" $a.url
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S" -PassThru
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw 'installer hung' }
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          "installed"
+          $global:LASTEXITCODE = 0
+      - name: Install UIA helper
+        shell: pwsh
+        run: |
+          python -m pip install --quiet uiautomation
+          "pip done"
+          $global:LASTEXITCODE = 0
+      - name: Drive the real button flow
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          Copy-Item 'inst\sample.wav' (Join-Path $env:RUNNER_TEMP 'speech.wav') -Force
+          $p = Start-Process -FilePath (Join-Path $root 'python\python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -PassThru -WorkingDirectory $root
+          "launched pid $($p.Id)"
+          Start-Sleep -Seconds 30
+          python inst\ui_flow.py $root (Join-Path $env:RUNNER_TEMP 'speech.wav') 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\ui-flow-stdout.txt"
+          "flow exit: $LASTEXITCODE"
+          $global:LASTEXITCODE = 0
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+  stems:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+      PYTHONIOENCODING: utf-8
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\setup.exe" $a.url
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S" -PassThru
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw 'installer hung' }
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          "installed"
+          $global:LASTEXITCODE = 0
+      - name: Download stems6 model through the app downloader
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          Copy-Item 'inst\alfboot.py' (Join-Path $root 'alfboot.py') -Force
+          Copy-Item 'inst\dl_models.py' (Join-Path $root 'dl_models.py') -Force
+          & (Join-Path $root 'python\python.exe') (Join-Path $root 'dl_models.py') $root 2>&1 | Select-String 'stems6|SRC stems6' | Select-Object -First 6
+          $global:LASTEXITCODE = 0
+      - name: Build a synthetic four-source mix
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $ff = Join-Path $root 'bin\ffmpeg.exe'
+          $work = Join-Path $env:RUNNER_TEMP 'stems'
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          Copy-Item 'inst\sample.wav' (Join-Path $work 'speech.wav') -Force
+          & $ff -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=80:duration=8" -f lavfi -i "sine=frequency=220:duration=8" -f lavfi -i "sine=frequency=660:duration=8" -f lavfi -i "anoisesrc=duration=8:color=pink:amplitude=0.4" -filter_complex "[0:a]volume=0.6[b];[1:a]volume=0.5[g];[2:a]volume=0.4[p];[3:a]volume=0.3[n];[b][g][p][n]amix=inputs=4:duration=longest:normalize=0" -ac 2 -ar 44100 (Join-Path $work 'mix.wav')
+          "mix bytes: $((Get-Item (Join-Path $work 'mix.wav')).Length)"
+          $global:LASTEXITCODE = 0
+      - name: Run stems6 on speech and on the mix
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          $work = Join-Path $env:RUNNER_TEMP 'stems'
+          foreach ($src in @('speech.wav', 'mix.wav')) {
+            $tag = [System.IO.Path]::GetFileNameWithoutExtension($src)
+            $out = Join-Path $work ('out-' + $tag)
+            New-Item -ItemType Directory -Force -Path $out | Out-Null
+            $job = [ordered]@{
+              tool = 'stems6'; mode = 'stems6'; kind = 'stems6'; op = ''; model = '';
+              ext = 'mp3'; args = @(); voice = ''; alt = @();
+              input = (Join-Path $work $src); output = $out; model_dir = (Join-Path $root 'models');
+              data_dir = $data; progress = (Join-Path $work ('prog-' + $tag + '.jsonl'));
+              speed = '150'; tashkeel = '0'
+            } | ConvertTo-Json -Depth 6
+            $jp = Join-Path $work ('job-' + $tag + '.json')
+            [System.IO.File]::WriteAllText($jp, $job, (New-Object System.Text.UTF8Encoding($false)))
+            $wp = Start-Process -FilePath (Join-Path $root 'python\python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`" --worker `"$jp`"" -WorkingDirectory $root -PassThru -RedirectStandardOutput (Join-Path $work ('o-' + $tag + '.txt')) -RedirectStandardError (Join-Path $work ('e-' + $tag + '.txt'))
+            if (-not $wp.WaitForExit(1800000)) { $wp.Kill() }
+            "== $tag rc=$($wp.ExitCode)"
+            Get-ChildItem $out -File | ForEach-Object { "  file: $($_.Name) $($_.Length)" }
+            Get-Content (Join-Path $work ('prog-' + $tag + '.jsonl')) -ErrorAction SilentlyContinue | Select-String 'fatal' | ForEach-Object { "  fatal: $($_.Line)" }
+          }
+          "== log lines"
+          Get-ChildItem $data -Recurse -Include *.log -ErrorAction SilentlyContinue | ForEach-Object { Select-String -Path $_.FullName -Pattern 'فاصل الكراكات' -ErrorAction SilentlyContinue } | Select-Object -Last 20 | ForEach-Object { "  $($_.Line)" }
+          $global:LASTEXITCODE = 0

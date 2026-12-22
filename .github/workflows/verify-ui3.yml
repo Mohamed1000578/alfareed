@@ -43,7 +43,7 @@ jobs:
           Copy-Item 'inst\sample.wav' (Join-Path $env:RUNNER_TEMP 'speech.wav') -Force
           $p = Start-Process -FilePath (Join-Path $root 'python\python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -PassThru -WorkingDirectory $root
           Start-Sleep -Seconds 30
-          python inst\ui_flow4.py $root (Join-Path $env:RUNNER_TEMP 'speech.wav') 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\ui3.txt"
+          python inst\ui_flow5.py $root (Join-Path $env:RUNNER_TEMP 'speech.wav') 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\ui3.txt"
           "flow exit: $LASTEXITCODE"
           $global:LASTEXITCODE = 0
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue

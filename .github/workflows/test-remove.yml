@@ -1,0 +1,80 @@
+name: test-remove
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerrm.txt'
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download and install 1.1
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\setup.exe" $a.url
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S" -PassThru
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw 'installer hung' }
+          "install exit: $($p.ExitCode)"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          "app installed: $(Test-Path (Join-Path $root 'python\python.exe'))"
+          "data dir: $(Test-Path $data)"
+          "reg key: $(Test-Path 'HKCU:\Software\Alfareed')"
+          "desktop shortcut: $(Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'الفريد.lnk'))"
+          "start menu: $(Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'الفريد'))"
+          "uninstall keys:"
+          Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | ForEach-Object {
+            $dn = (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).DisplayName
+            if ($dn -like '*الفريد*') { "  $($_.PSChildName) | $dn" }
+          }
+
+      - name: Run the removal tool silently
+        shell: pwsh
+        run: |
+          $tool = Join-Path $PWD 'inst\alfareed-remove.exe'
+          "tool exists: $(Test-Path $tool) size: $((Get-Item $tool).Length)"
+          $p = Start-Process -FilePath $tool -ArgumentList "/S" -PassThru
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); throw 'removal tool hung' }
+          "tool exit: $($p.ExitCode)"
+          Start-Sleep -Seconds 3
+          $rep = Join-Path $env:TEMP 'alfareed-remove-report.txt'
+          "--- report"
+          if (Test-Path $rep) { Get-Content $rep -Encoding UTF8 } else { "report file missing" }
+
+      - name: Verify nothing is left
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          $bad = 0
+          function Check($name, $cond) {
+            if ($cond) { "OK   : $name" } else { "LEFT : $name"; $script:bad++ }
+          }
+          Check 'install dir gone' (-not (Test-Path $root))
+          Check 'data dir gone' (-not (Test-Path $data))
+          Check 'HKCU Software\Alfareed gone' (-not (Test-Path 'HKCU:\Software\Alfareed'))
+          Check 'desktop shortcut gone' (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'الفريد.lnk')))
+          Check 'start menu folder gone' (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'الفريد')))
+          $un = @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | ForEach-Object {
+            $dn = (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).DisplayName
+            if ($dn -like '*الفريد*') { $_.PSChildName }
+          })
+          Check 'uninstall registry keys gone' ($un.Count -eq 0)
+          $leftover = @(Get-ChildItem $env:LOCALAPPDATA -Directory -Filter 'الفريد' -ErrorAction SilentlyContinue)
+          Check 'no data folder left' ($leftover.Count -eq 0)
+          "app can run again: $(Test-Path (Join-Path $root 'python\python.exe'))"
+          "failures: $bad"
+          if ($bad -gt 0) { throw "removal left $bad items" }

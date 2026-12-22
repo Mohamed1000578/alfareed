@@ -1,0 +1,82 @@
+name: firstrun
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerfirst.txt'
+permissions:
+  contents: read
+
+jobs:
+  firstrun:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+      PYTHONIOENCODING: utf-8
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\setup.exe" $a.url
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S" -PassThru
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw 'installer hung' }
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $inst = @(Get-ChildItem $root -Recurse -File)
+          "install files: $($inst.Count) bytes: $(($inst | Measure-Object Length -Sum).Sum)"
+          Get-ChildItem (Join-Path $root 'models') -File -ErrorAction SilentlyContinue | ForEach-Object { "  shipped model: $($_.Name) $($_.Length)" }
+          Get-ChildItem $root -Recurse -Filter '*nvda*' -ErrorAction SilentlyContinue | ForEach-Object { "  nvda in install: $($_.FullName) $($_.Length)" }
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          "data exists before run: $([bool](Test-Path $data))"
+          $global:LASTEXITCODE = 0
+      - name: Run A with network, snapshot data dir
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          $p = Start-Process -FilePath (Join-Path $root 'python\python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -PassThru -WorkingDirectory $root
+          Start-Sleep -Seconds 45
+          "A window: $((Get-Process -Id $p.Id -ErrorAction SilentlyContinue) -ne $null)"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
+          $f = @(Get-ChildItem $data -Recurse -File -ErrorAction SilentlyContinue)
+          "A data files: $($f.Count) bytes: $(($f | Measure-Object Length -Sum).Sum)"
+          $f | Sort-Object Length -Descending | Select-Object -First 12 | ForEach-Object { "  A: $($_.Name) $($_.Length)" }
+          Get-ChildItem $data -Recurse -Include *.log -ErrorAction SilentlyContinue | ForEach-Object { Select-String -Path $_.FullName -Pattern 'NVDA|المخزن|تنزيل|شُفّرت' -ErrorAction SilentlyContinue } | Select-Object -Last 25 | ForEach-Object { "  Alog: $($_.Line)" }
+          $global:LASTEXITCODE = 0
+      - name: Run B with network blocked
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          if (Test-Path $data) { Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue }
+          $py = Join-Path $root 'python\python.exe'
+          $pyw = Join-Path $root 'python\pythonw.exe'
+          netsh advfirewall firewall add rule name="alfblock1" dir=out program="$py" action=block | Out-Null
+          netsh advfirewall firewall add rule name="alfblock2" dir=out program="$pyw" action=block | Out-Null
+          netsh advfirewall firewall add rule name="alfblock3" dir=in program="$py" action=block | Out-Null
+          netsh advfirewall firewall add rule name="alfblock4" dir=in program="$pyw" action=block | Out-Null
+          "firewall rules added"
+          $p = Start-Process -FilePath $py -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -PassThru -WorkingDirectory $root
+          Start-Sleep -Seconds 45
+          "B alive: $((Get-Process -Id $p.Id -ErrorAction SilentlyContinue) -ne $null)"
+          python -c "import uiautomation as a; print('B windows:', [w.Name for w in a.GetRootControl().GetChildren() if w.ControlTypeName=='WindowControl'])" 2>&1 | ForEach-Object { "  $_" }
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
+          $f = @(Get-ChildItem $data -Recurse -File -ErrorAction SilentlyContinue)
+          "B data files: $($f.Count) bytes: $(($f | Measure-Object Length -Sum).Sum)"
+          $f | Sort-Object Length -Descending | Select-Object -First 12 | ForEach-Object { "  B: $($_.Name) $($_.Length)" }
+          Get-ChildItem $data -Recurse -Include *.log -ErrorAction SilentlyContinue | ForEach-Object { Select-String -Path $_.FullName -Pattern 'NVDA|المخزن|تنزيل|شغّلت|تعذّر' -ErrorAction SilentlyContinue } | Select-Object -Last 25 | ForEach-Object { "  Blog: $($_.Line)" }
+          netsh advfirewall firewall delete rule name="alfblock1" | Out-Null
+          netsh advfirewall firewall delete rule name="alfblock2" | Out-Null
+          netsh advfirewall firewall delete rule name="alfblock3" | Out-Null
+          netsh advfirewall firewall delete rule name="alfblock4" | Out-Null
+          "firewall rules removed"
+          $global:LASTEXITCODE = 0

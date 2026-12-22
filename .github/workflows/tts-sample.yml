@@ -26,6 +26,29 @@ jobs:
           if (-not $p.WaitForExit(900000)) { $p.Kill(); throw 'installer hung' }
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           "installed: $(Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\الفريد\alfareed.pyw'))"
+      - name: Prepare TTS models
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          $eng = Join-Path $data 'engines\gguf'
+          $pack = Join-Path $data 'packs\tts-gguf'
+          New-Item -ItemType Directory -Force -Path $eng, $pack | Out-Null
+          foreach ($n in @('tts-gguf-bundle.zip','tts-gguf-runner.zip')) {
+            $a = $r.assets | Where-Object { $_.name -eq $n } | Select-Object -First 1
+            if (-not $a) { "missing asset $n"; continue }
+            $dst = Join-Path $env:RUNNER_TEMP $n
+            curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o $dst $a.url
+            "downloaded $n $((Get-Item $dst).Length)"
+            if ($n -eq 'tts-gguf-bundle.zip') { & "C:\Program Files\7-Zip\7z.exe" x $dst "-o$eng" -y | Select-Object -Last 2 }
+            else { & "C:\Program Files\7-Zip\7z.exe" x $dst "-o$pack" -y | Select-Object -Last 2 }
+          }
+          "engine files:"; Get-ChildItem $eng -Recurse -File | Select-Object Name, Length | Format-Table | Out-String
+          "runner files:"; Get-ChildItem $pack -Recurse -File | Select-Object -First 8 Name | Format-Table | Out-String
+
       - name: Generate 1.0 and 1.5 samples
         shell: pwsh
         run: |

@@ -66,9 +66,14 @@ jobs:
         run: |
           $env:ALFAREED_NO_BOT = "1"
           $exe = "$env:RUNNER_TEMP\alfareed-setup.exe"
-          Start-Process -FilePath $exe -ArgumentList "/S" -Wait
+          $ip = Start-Process -FilePath $exe -ArgumentList "/S" -PassThru
+          if (-not $ip.WaitForExit(900000)) { $ip.Kill(); throw 'installer did not finish in 15 minutes' }
+          "installer exit code: $($ip.ExitCode)"
           Start-Sleep -Seconds 5
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          "app present: $(Test-Path (Join-Path $root 'python\pythonw.exe'))"
+          if (-not (Test-Path (Join-Path $root 'python\pythonw.exe'))) { throw 'install did not produce the app' }
+          "installed files: $((Get-ChildItem $root -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count)"
           $data = Join-Path $env:LOCALAPPDATA 'الفريد'
           "installed: $(Test-Path (Join-Path $root 'python\pythonw.exe'))"
           $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') `

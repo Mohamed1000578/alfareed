@@ -1,0 +1,53 @@
+name: gui-download
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggergui.txt'
+permissions:
+  contents: read
+
+jobs:
+  gui:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+      PYTHONIOENCODING: utf-8
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install published build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\setup.exe" $a.url
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S" -PassThru
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw 'installer hung' }
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          "installed"
+          $global:LASTEXITCODE = 0
+
+      - name: Install UIA helper
+        shell: pwsh
+        run: |
+          python -m pip install --quiet uiautomation
+          "pip done"
+          $global:LASTEXITCODE = 0
+
+      - name: Launch app and dump UI tree
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $p = Start-Process -FilePath (Join-Path $root 'python\python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -PassThru -WorkingDirectory $root
+          "launched pid $($p.Id)"
+          Start-Sleep -Seconds 30
+          $procs = @(Get-Process python* -ErrorAction SilentlyContinue)
+          "python procs: $($procs.Count)"
+          python inst\ui_dump.py 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\ui.txt"
+          "dump exit: $LASTEXITCODE"
+          $global:LASTEXITCODE = 0

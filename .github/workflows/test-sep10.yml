@@ -1,0 +1,72 @@
+name: test-sep10
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger10.txt'
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download published installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          "asset size: $($a.size)"
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\setup.exe" $a.url
+          "downloaded: $((Get-Item "$env:RUNNER_TEMP\setup.exe").Length)"
+
+      - name: Install silently
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S" -PassThru
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw 'installer hung' }
+          "install exit: $($p.ExitCode)"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          "app present: $(Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\الفريد\python\python.exe'))"
+
+      - name: Separate a 10 second clip
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          $work = Join-Path $env:RUNNER_TEMP 'sep10'
+          $out = Join-Path $work 'out'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $wav = Join-Path $work 'clip10.wav'
+          & (Join-Path $root 'bin\ffmpeg.exe') -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:duration=10" -ac 2 -ar 44100 $wav
+          "clip size: $((Get-Item $wav).Length)"
+          $job = [ordered]@{
+            tool = 'fast'; mode = 'fast'; kind = 'pymss'; op = ''; model = 'leap_voc';
+            ext = ''; args = @(); voice = ''; alt = @();
+            input = $wav; range_a = $null; range_b = $null; output = $out;
+            model_dir = (Join-Path $root 'models\vocal_extraction');
+            data_dir = $data; progress = (Join-Path $data 'progress-test.jsonl')
+          } | ConvertTo-Json -Depth 6
+          [System.IO.File]::WriteAllText((Join-Path $work 'job.json'), $job, (New-Object System.Text.UTF8Encoding($false)))
+          $env:PYTHONPATH = $root
+          $env:PYTHONIOENCODING = 'utf-8'
+          $wp = Start-Process -FilePath (Join-Path $root 'python\python.exe') `
+            -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`" --worker `"$(Join-Path $work 'job.json')`"" `
+            -WorkingDirectory $root -PassThru `
+            -RedirectStandardOutput (Join-Path $work 'out.txt') -RedirectStandardError (Join-Path $work 'err.txt')
+          if (-not $wp.WaitForExit(600000)) { $wp.Kill(); throw 'worker hung' }
+          "worker exit: $($wp.ExitCode)"
+          "--- stdout"; Get-Content (Join-Path $work 'out.txt') -Tail 20 -ErrorAction SilentlyContinue
+          "--- stderr"; Get-Content (Join-Path $work 'err.txt') -Tail 20 -ErrorAction SilentlyContinue
+          "--- progress"; Get-Content (Join-Path $data 'progress-test.jsonl') -Tail 12 -ErrorAction SilentlyContinue
+          $files = @(Get-ChildItem $out -Recurse -File -ErrorAction SilentlyContinue)
+          "output files: $($files.Count)"
+          $files | ForEach-Object { "$($_.Name) | $($_.Length)" }
+          if ($files.Count -lt 1) { throw 'separation produced no output for a 10 second clip' }

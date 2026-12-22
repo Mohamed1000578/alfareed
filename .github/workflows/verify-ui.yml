@@ -44,7 +44,7 @@ jobs:
           $p = Start-Process -FilePath (Join-Path $root 'python\python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -PassThru -WorkingDirectory $root
           "launched pid $($p.Id)"
           Start-Sleep -Seconds 30
-          python inst\ui_flow.py $root (Join-Path $env:RUNNER_TEMP 'speech.wav') 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\ui-flow-stdout.txt"
+          python inst\ui_flow2.py $root (Join-Path $env:RUNNER_TEMP 'speech.wav') 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\ui-flow-stdout.txt"
           "flow exit: $LASTEXITCODE"
           $global:LASTEXITCODE = 0
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue

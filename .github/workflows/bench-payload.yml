@@ -72,7 +72,7 @@ jobs:
             $nsi = $env:RUNNER_TEMP + '\bench-' + $v + '.nsi'
             [System.IO.File]::WriteAllLines($nsi, $lines, (New-Object System.Text.UTF8Encoding($true)))
             & "C:\Program Files (x86)\NSIS\makensis.exe" $nsi | Select-Object -Last 2
-            "built bench-$v: $([math]::Round((Get-Item ($env:RUNNER_TEMP + '\bench-' + $v + '.exe')).Length/1MB,1)) MB"
+            "built bench-${v}: $([math]::Round((Get-Item ($env:RUNNER_TEMP + '\bench-' + $v + '.exe')).Length/1MB,1)) MB"
           }
 
       - name: Time each variant twice

@@ -1,0 +1,50 @@
+name: measure-install
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerms.txt'
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\setup.exe" $a.url
+          "installer bytes: $((Get-Item "$env:RUNNER_TEMP\setup.exe").Length)"
+      - name: Install and time it
+        shell: pwsh
+        run: |
+          $exe = "$env:RUNNER_TEMP\setup.exe"
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process -FilePath $exe -ArgumentList "/S" -PassThru
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw 'installer hung' }
+          $sw.Stop()
+          "install seconds: $([math]::Round($sw.Elapsed.TotalSeconds,1))"
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $files = @(Get-ChildItem $root -Recurse -File -ErrorAction SilentlyContinue)
+          "file count: $($files.Count)"
+          "total MB: $([math]::Round((($files | Measure-Object Length -Sum).Sum)/1MB,1))"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      - name: Second install timing
+        shell: pwsh
+        run: |
+          $u = Join-Path $env:LOCALAPPDATA 'Programs\الفريد\uninstall.exe'
+          if (Test-Path $u) { Start-Process -FilePath $u -ArgumentList "/S" -Wait; Start-Sleep 3 }
+          $exe = "$env:RUNNER_TEMP\setup.exe"
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process -FilePath $exe -ArgumentList "/S" -PassThru
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw 'installer hung' }
+          $sw.Stop()
+          "second install seconds: $([math]::Round($sw.Elapsed.TotalSeconds,1))"

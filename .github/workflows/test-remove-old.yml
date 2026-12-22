@@ -1,0 +1,83 @@
+name: test-remove-old
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerrmold.txt'
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install 1.1 and mimic an old Program Files install
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\setup.exe" $a.url
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S" -PassThru
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw 'installer hung' }
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          $src = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $old = Join-Path $env:ProgramFiles 'الفريد'
+          Copy-Item $src $old -Recurse -Force
+          New-Item -Path 'HKLM:\Software\Alfareed' -Force | Out-Null
+          Set-ItemProperty -Path 'HKLM:\Software\Alfareed' -Name 'InstallLocation' -Value $old
+          $un = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\الفريد'
+          New-Item -Path $un -Force | Out-Null
+          Set-ItemProperty -Path $un -Name 'DisplayName' -Value 'الفريد'
+          Set-ItemProperty -Path $un -Name 'InstallLocation' -Value $old
+          $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'الفريد.lnk'
+          $ws = New-Object -ComObject WScript.Shell
+          $s = $ws.CreateShortcut($lnk); $s.TargetPath = (Join-Path $old 'python\pythonw.exe'); $s.Save()
+          schtasks /Create /TN "الفريد تلقائي" /TR "cmd /c exit" /SC ONLOGON /F | Out-Null
+          "prepared old-style install"
+          "program files dir: $(Test-Path $old)"
+          "HKLM key: $(Test-Path 'HKLM:\Software\Alfareed')"
+          "uninstall key: $(Test-Path $un)"
+          "desktop lnk: $(Test-Path $lnk)"
+          "task: $((schtasks /Query /TN 'الفريد تلقائي' 2>$null | Select-String 'الفريد').Count)"
+
+      - name: Run removal tool as admin
+        shell: pwsh
+        run: |
+          $tool = Join-Path $PWD 'inst\alfareed-remove.exe'
+          $p = Start-Process -FilePath $tool -ArgumentList "/S" -Verb RunAs -PassThru
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); throw 'removal tool hung' }
+          "tool exit: $($p.ExitCode)"
+          Start-Sleep -Seconds 4
+          $log = Join-Path $env:TEMP 'alfareed-remove-log.txt'
+          if (Test-Path $log) { "--- tool log"; Get-Content $log -Encoding UTF8 }
+          $rep = Join-Path $env:TEMP 'alfareed-remove-report.txt'
+          "--- report"
+          if (Test-Path $rep) { Get-Content $rep -Encoding UTF8 } else { "report file missing" }
+
+      - name: Verify every path
+        shell: pwsh
+        run: |
+          $bad = 0
+          function Check($name, $cond) {
+            if ($cond) { "OK   : $name" } else { "LEFT : $name"; $script:bad++ }
+          }
+          Check 'Program Files dir gone' (-not (Test-Path (Join-Path $env:ProgramFiles 'الفريد')))
+          Check 'LocalAppData install gone' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\الفريد')))
+          Check 'LocalAppData data gone' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'الفريد')))
+          Check 'HKLM Software\Alfareed gone' (-not (Test-Path 'HKLM:\Software\Alfareed'))
+          Check 'HKLM uninstall key gone' (-not (Test-Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\الفريد'))
+          Check 'HKCU Software\Alfareed gone' (-not (Test-Path 'HKCU:\Software\Alfareed'))
+          Check 'desktop shortcut gone' (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'الفريد.lnk')))
+          Check 'start menu gone' (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'الفريد')))
+          $t = (schtasks /Query /TN "الفريد تلقائي" 2>$null | Select-String 'الفريد').Count
+          Check 'scheduled task gone' ($t -eq 0)
+          "app can run again: $(Test-Path (Join-Path $env:ProgramFiles 'الفريد\python\python.exe'))"
+          "failures: $bad"
+          if ($bad -gt 0) { throw "removal left $bad items" }

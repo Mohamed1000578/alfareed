@@ -1,7 +1,7 @@
 {
   "version": "1.1",
-  "size": 643900620,
-  "sha256": "c567c4650ec3aa8205919ef55f68b0d22fa05332493519a1e73aa3ade1378525",
+  "size": 643935263,
+  "sha256": "761940a8d6dbff68adda163c3dc1aeb4d22421a65cc96dff7158b152d4e006c4",
   "url": "https://github.com/Mohamed1000578/alfareed/releases/download/v1.1.0/alfareed-setup.exe",
   "installer": {
     "version": "1.1"
@@ -16,7 +16,7 @@
     "version": "1.1",
     "min": "1.0",
     "url": "https://github.com/Mohamed1000578/alfareed/releases/download/v1.1.0/alfareed-code-1.1.zip",
-    "size": 4525126,
-    "sha256": "dfd1b3b76bc6f981cefe65b33d21da9330bd6b532151443893a8ea0d9696ccb7"
+    "size": 4525360,
+    "sha256": "2a11d3e7dca0d1d51c022e9bc7c331f74cdacae4a4cb74e36b7d3ed166ccc351"
   }
 }

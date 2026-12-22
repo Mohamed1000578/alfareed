@@ -24,8 +24,10 @@ jobs:
           $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
           $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
           "old asset id: $($a.id) size: $($a.size)"
-          Invoke-WebRequest -Headers $h -Uri $a.url -OutFile "$env:RUNNER_TEMP\old.exe" -TimeoutSec 1800
-          "downloaded: $((Get-Item "$env:RUNNER_TEMP\old.exe").Length)"
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $sz = (Get-Item "$env:RUNNER_TEMP\old.exe").Length
+          "downloaded: $sz"
+          if ($sz -lt 600000000) { throw "download looks wrong: $sz bytes" }
 
       - name: Extract payload
         shell: pwsh
@@ -120,7 +122,8 @@ jobs:
             $old = $r.assets | Where-Object { $_.name -eq $pair.n } | Select-Object -First 1
             if ($old) { Invoke-RestMethod -Method Delete -Headers $h -Uri $old.url }
             $up = "https://uploads.github.com/repos/$env:GITHUB_REPOSITORY/releases/$($r.id)/assets?name=$($pair.n)"
-            Invoke-RestMethod -Method Post -Headers $h -ContentType 'application/octet-stream' -InFile $pair.f.FullName -Uri $up -TimeoutSec 3600
+            curl.exe -sS -X POST -H "Authorization: Bearer $env:GH_TOKEN" -H "Content-Type: application/octet-stream" --data-binary "@$($pair.f.FullName)" $up | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "upload failed for $($pair.n)" }
             "uploaded $($pair.n) $($pair.f.Length)"
           }
           $vj = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/contents/version.json?ref=main"

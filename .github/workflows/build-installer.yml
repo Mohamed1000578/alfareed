@@ -66,9 +66,12 @@ jobs:
         run: |
           $env:ALFAREED_NO_BOT = "1"
           $exe = "$env:RUNNER_TEMP\alfareed-setup.exe"
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
           $ip = Start-Process -FilePath $exe -ArgumentList "/S" -PassThru
           if (-not $ip.WaitForExit(900000)) { $ip.Kill(); throw 'installer did not finish in 15 minutes' }
+          $sw.Stop()
           "installer exit code: $($ip.ExitCode)"
+          "install seconds: $([math]::Round($sw.Elapsed.TotalSeconds,1))"
           Start-Sleep -Seconds 5
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           $data = Join-Path $env:LOCALAPPDATA 'الفريد'

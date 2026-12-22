@@ -1,5 +1,8 @@
 import os, sys
-sys.path.insert(0, sys.argv[1] if len(sys.argv) > 1 else (os.environ.get('ALF_ROOT') or os.getcwd()))
+root = sys.argv[1] if len(sys.argv) > 1 else (os.environ.get('ALF_ROOT') or os.getcwd())
+sys.path.insert(0, root)
+import alfboot
+alfboot.load(root)
 from alf import ttsengine
 vs = ttsengine.voices() or []
 key = ''

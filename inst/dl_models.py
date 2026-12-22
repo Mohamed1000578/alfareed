@@ -3,8 +3,11 @@ from urllib.parse import urlparse
 root = sys.argv[1] if len(sys.argv) > 1 else (os.environ.get('ALF_ROOT') or os.getcwd())
 sys.path.insert(0, root)
 print('root=%s alf=%s' % (root, os.path.isdir(os.path.join(root, 'alf'))), flush=True)
-print('sys.path[:4]=%r' % (sys.path[:4],), flush=True)
+import alfboot
+alfboot.load(root)
 from alf import models, download, ttsengine  # noqa
+print('imports ok', flush=True)
+
 
 def show(tag, items):
     for it in items:
@@ -13,6 +16,7 @@ def show(tag, items):
         except Exception:
             host = '?'
         print('  SRC %-12s %s %s %s' % (tag, host, it.get('name'), it.get('size')), flush=True)
+
 
 for t in ['stems6', 'dereverb', 'dereverb2', 'breath', 'denoise', 'transcribe']:
     try:
@@ -25,23 +29,23 @@ for t in ['stems6', 'dereverb', 'dereverb2', 'breath', 'denoise', 'transcribe']:
         print('  DL %s FAIL %s: %s' % (t, type(e).__name__, str(e)[:300]), flush=True)
         traceback.print_exc()
 
+for tag, fn in (('engine', lambda: ttsengine.engine_items()),):
+    try:
+        items = fn()
+        print('%s items=%d' % (tag, len(items)), flush=True)
+        show(tag, items)
+        download.fetch_all(items, models.engine_dir())
+        print('  DL %s ok' % tag, flush=True)
+    except Exception as e:
+        print('  DL %s FAIL %s: %s' % (tag, type(e).__name__, str(e)[:300]), flush=True)
+        traceback.print_exc()
+
 try:
-    print('TTS voices: %r' % (ttsengine.voices(),), flush=True)
+    print('TTS current=%r' % (ttsengine.current(),), flush=True)
+    print('TTS voices=%r' % (ttsengine.voices(),), flush=True)
 except Exception as e:
-    print('TTS voices FAIL %s' % e, flush=True)
-try:
-    print('TTS current: %r' % (ttsengine.current(),), flush=True)
-except Exception as e:
-    print('TTS current FAIL %s' % e, flush=True)
-try:
-    eng = ttsengine.engine_items()
-    print('ENGINE items=%d' % len(eng), flush=True)
-    show('engine', eng)
-    download.fetch_all(eng, models.engine_dir())
-    print('  DL engine ok', flush=True)
-except Exception as e:
-    print('  DL engine FAIL %s: %s' % (type(e).__name__, str(e)[:300]), flush=True)
-    traceback.print_exc()
+    print('TTS list FAIL %s' % e, flush=True)
+
 try:
     vs = ttsengine.voices() or []
     key = ''

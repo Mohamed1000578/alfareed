@@ -50,6 +50,9 @@ jobs:
           if (-not $p.WaitForExit(600000)) { $p.Kill(); throw 'removal tool hung' }
           "tool exit: $($p.ExitCode)"
           Start-Sleep -Seconds 3
+          $log = Join-Path $env:TEMP 'alfareed-remove-log.txt'
+          "--- tool log"
+          if (Test-Path $log) { Get-Content $log -Encoding UTF8 } else { "tool log missing" }
           $rep = Join-Path $env:TEMP 'alfareed-remove-report.txt'
           "--- report"
           if (Test-Path $rep) { Get-Content $rep -Encoding UTF8 } else { "report file missing" }

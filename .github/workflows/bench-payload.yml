@@ -12,6 +12,7 @@ jobs:
     runs-on: windows-latest
     env:
       ALFAREED_NO_BOT: "1"
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -30,20 +31,19 @@ jobs:
           $files = @(Get-ChildItem $p -Recurse -File)
           "payload files: $($files.Count)"
           "payload MB: $([math]::Round((($files | Measure-Object Length -Sum).Sum)/1MB,1))"
+          $global:LASTEXITCODE = 0
 
       - name: Build the two payload variants
         shell: pwsh
         run: |
           $p = Join-Path $env:RUNNER_TEMP 'payload'
-          $sz = 'C:\Program Files\7-Zip\7za.exe'
-          if (-not (Test-Path $sz)) {
-            curl.exe -sSL -o "$env:RUNNER_TEMP\7za.zip" 'https://www.7-zip.org/a/7za920.zip'
-            Expand-Archive -Path "$env:RUNNER_TEMP\7za.zip" -DestinationPath "$env:RUNNER_TEMP\7zax" -Force
-            $sz = (Get-ChildItem "$env:RUNNER_TEMP\7zax" -Recurse -Filter '7za.exe' | Select-Object -First 1).FullName
-          }
-          "7za: $sz"
-          & $sz a -t7z "$env:RUNNER_TEMP\payload-lzma2.7z" "$p\*" -m0=lzma2 -mx=5 -mmt=on -bso0 -bsp0 | Out-Null
-          & $sz a -t7z "$env:RUNNER_TEMP\payload-store.7z" "$p\*" -m0=copy -mmt=on -bso0 -bsp0 | Out-Null
+          $sz = 'C:\Program Files\7-Zip\7z.exe'
+          if (-not (Test-Path $sz)) { throw 'no 7z.exe on runner' }
+          "7z: $sz"
+          & $sz a -t7z "$env:RUNNER_TEMP\payload-lzma2.7z" "$p\*" -m0=lzma2 -mx=5 -mmt=on -bso0 -bsp0
+          "lzma2 rc: $LASTEXITCODE"
+          & $sz a -t7z "$env:RUNNER_TEMP\payload-store.7z" "$p\*" -m0=copy -mmt=on -bso0 -bsp0
+          "store rc: $LASTEXITCODE"
           "lzma2 MB: $([math]::Round((Get-Item "$env:RUNNER_TEMP\payload-lzma2.7z").Length/1MB,1))"
           "store MB: $([math]::Round((Get-Item "$env:RUNNER_TEMP\payload-store.7z").Length/1MB,1))"
           foreach ($v in @('lzma2','store')) {
@@ -57,9 +57,9 @@ jobs:
               'Section',
               '  SetDetailsPrint none',
               '  InitPluginsDir',
-              ('  File /oname=$PLUGINSDIR\7za.exe "' + $sz + '"'),
+              ('  File /oname=$PLUGINSDIR\7z.exe "' + $sz + '"'),
               ('  File /oname=$PLUGINSDIR\payload.7z "' + $env:RUNNER_TEMP + '\payload-' + $v + '.7z"'),
-              '  nsExec::ExecToStack ''"$PLUGINSDIR\7za.exe" x "$PLUGINSDIR\payload.7z" -o"$INSTDIR" -y -bso0 -bsp0''',
+              '  nsExec::ExecToStack ''"$PLUGINSDIR\7z.exe" x "$PLUGINSDIR\payload.7z" -o"$INSTDIR" -y -bso0 -bsp0''',
               '  Pop $0',
               '  Pop $1',
               '  IfFileExists "$INSTDIR\alfareed.pyw" 0 fail',
@@ -74,6 +74,7 @@ jobs:
             & "C:\Program Files (x86)\NSIS\makensis.exe" $nsi | Select-Object -Last 2
             "built bench-${v}: $([math]::Round((Get-Item ($env:RUNNER_TEMP + '\bench-' + $v + '.exe')).Length/1MB,1)) MB"
           }
+          $global:LASTEXITCODE = 0
 
       - name: Time each variant twice
         shell: pwsh
@@ -96,3 +97,4 @@ jobs:
           TimeOne 'published' "$env:RUNNER_TEMP\published.exe"
           TimeOne 'lzma2' "$env:RUNNER_TEMP\bench-lzma2.exe"
           TimeOne 'store' "$env:RUNNER_TEMP\bench-store.exe"
+          $global:LASTEXITCODE = 0

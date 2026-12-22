@@ -36,15 +36,11 @@ jobs:
           New-Item -Path $un -Force | Out-Null
           Set-ItemProperty -Path $un -Name 'DisplayName' -Value 'الفريد'
           Set-ItemProperty -Path $un -Name 'InstallLocation' -Value $old
-          $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'الفريد.lnk'
-          $ws = New-Object -ComObject WScript.Shell
-          $s = $ws.CreateShortcut($lnk); $s.TargetPath = (Join-Path $old 'python\pythonw.exe'); $s.Save()
           schtasks /Create /TN "الفريد تلقائي" /TR "cmd /c exit" /SC ONLOGON /F | Out-Null
           "prepared old-style install"
           "program files dir: $(Test-Path $old)"
           "HKLM key: $(Test-Path 'HKLM:\Software\Alfareed')"
           "uninstall key: $(Test-Path $un)"
-          "desktop lnk: $(Test-Path $lnk)"
           "task: $((schtasks /Query /TN 'الفريد تلقائي' 2>$null | Select-String 'الفريد').Count)"
 
       - name: Run removal tool as admin

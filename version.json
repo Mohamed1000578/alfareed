@@ -1,8 +1,22 @@
 {
   "version": "1.1",
-  "name": "الفريد",
-  "asset_url": "https://github.com/Mohamed1000578/alfareed/releases/latest/download/alfareed-setup.exe",
-  "size": 971892908,
-  "sha256": "436b0c22ce1b139591e6f2c4c072a4b70bf9c8ca7a7e95cd90a580016e0bbab4",
-  "released": "2026-12-08"
+  "size": 651276067,
+  "sha256": "2a3928436d650249e4bbf6e5c1027f34c015971fe4a9da407ec2ad0037416ac7",
+  "url": "https://github.com/Mohamed1000578/alfareed/releases/download/v1.1.1/alfareed-setup.exe",
+  "installer": {
+    "version": "1.1"
+  },
+  "nvda": {
+    "name": "nvdaControllerClient64.dll",
+    "sha256": "f0d7dabba98ef21a8687cb2aebcfb83d37423348e3f163a6bf1abb52b8ca05b3",
+    "size": 265632,
+    "note": "مشحونة داخل المثبت في مجلد python، ولا تُنزَّل من الإنترنت"
+  },
+  "code": {
+    "version": "1.1",
+    "min": "1.0",
+    "url": "https://github.com/Mohamed1000578/alfareed/releases/download/v1.1.1/alfareed-code-1.1.zip",
+    "size": 4529627,
+    "sha256": "9f2ecc68cab06cf9a41b7d71d11bc0404725a4db97cb7f607e7eaffa54490793"
+  }
 }

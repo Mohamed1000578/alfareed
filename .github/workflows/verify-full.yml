@@ -38,6 +38,7 @@ jobs:
           $env:ALF_ROOT = $root
           $env:PYTHONPATH = $root
           $env:PYTHONIOENCODING = 'utf-8'
+          Copy-Item 'inst\alfboot.py' (Join-Path $root 'alfboot.py') -Force
           Copy-Item 'inst\dl_models.py' (Join-Path $root 'dl_models.py') -Force
           Copy-Item 'inst\pick_voice.py' (Join-Path $root 'pick_voice.py') -Force
           & (Join-Path $root 'python\python.exe') (Join-Path $root 'dl_models.py') $root 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\dl.txt"

@@ -71,37 +71,38 @@ jobs:
           "installer exit code: $($ip.ExitCode)"
           Start-Sleep -Seconds 5
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
-          "app present: $(Test-Path (Join-Path $root 'python\pythonw.exe'))"
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          $log = Join-Path $data 'alfareed.log'
           if (-not (Test-Path (Join-Path $root 'python\pythonw.exe'))) { throw 'install did not produce the app' }
           "installed files: $((Get-ChildItem $root -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count)"
-          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
-          "installed: $(Test-Path (Join-Path $root 'python\pythonw.exe'))"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
           $p = Start-Process -FilePath (Join-Path $root 'python\python.exe') `
             -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" `
             -WorkingDirectory $root -PassThru `
             -RedirectStandardOutput "$env:TEMP\app-out.txt" -RedirectStandardError "$env:TEMP\app-err.txt"
           Start-Sleep -Seconds 25
-          "alive: $(-not $p.HasExited)"
-          if ($p.HasExited) { "exit code: $($p.ExitCode)" }
+          $procs = @(Get-Process python* -ErrorAction SilentlyContinue)
+          "python processes running: $($procs.Count)"
+          "launcher exited: $($p.HasExited)"
+          if ($procs.Count -lt 1) { throw 'the app is not running after 25 seconds' }
+          $age = ((Get-Date) - (Get-Item $log).LastWriteTime).TotalSeconds
+          "log last write age seconds: $([math]::Round($age,1))"
+          if ($age -gt 25) { throw 'the app log stopped updating' }
           "install-id file: $(Test-Path (Join-Path $data 'install-id.txt'))"
           "credential file: $(Test-Path (Join-Path $data 'bot\credential.json'))"
-          if (Test-Path (Join-Path $data 'alfareed.log')) {
-            "--- log tail"
-            Get-Content (Join-Path $data 'alfareed.log') -Tail 12
-            "--- guard lines"
-            Select-String -Path (Join-Path $data 'alfareed.log') -Pattern 'موقوف|جسر المطور' -SimpleMatch:$false | Select-Object -Last 5 | ForEach-Object { $_.Line }
-            "--- successful registration lines (must be empty)"
-            $reg = Select-String -Path (Join-Path $data 'alfareed.log') -Pattern 'تسجيل التثبيت: تم'
-            $reg | ForEach-Object { $_.Line }
-            if ($reg) { throw 'the app registered an install from CI' }
-            "--- guard line present"
-            $guard = Select-String -Path (Join-Path $data 'alfareed.log') -Pattern 'الاتصال بالخادم موقوف'
-            if (-not $guard) { throw 'guard line missing from log' }
-            $guard | Select-Object -Last 1 | ForEach-Object { $_.Line }
-          }
-          $alive = -not $p.HasExited
-          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
-          if (-not $alive) { throw 'the app exited during launch test' }
+          if (Test-Path (Join-Path $data 'install-id.txt')) { throw 'an install id file was written' }
+          "--- log tail"
+          Get-Content $log -Tail 6
+          "--- successful registration lines (must be empty)"
+          $reg = Select-String -Path $log -Pattern 'تسجيل التثبيت: تم'
+          $reg | ForEach-Object { $_.Line }
+          if ($reg) { throw 'the app registered an install from CI' }
+          "--- guard line"
+          $guard = Select-String -Path $log -Pattern 'الاتصال بالخادم موقوف'
+          if (-not $guard) { throw 'guard line missing from log' }
+          $guard | Select-Object -Last 1 | ForEach-Object { $_.Line }
+          $procs | Stop-Process -Force -ErrorAction SilentlyContinue
 
       - name: Uninstall and check cleanup
         shell: pwsh

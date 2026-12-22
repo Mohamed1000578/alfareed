@@ -1,0 +1,71 @@
+name: tts-sample
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggertts.txt'
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install app
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\setup.exe" $a.url
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S" -PassThru
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw 'installer hung' }
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          "installed: $(Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\الفريد\alfareed.pyw'))"
+      - name: Generate 1.0 and 1.5 samples
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          $work = Join-Path $env:RUNNER_TEMP 'tts'
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          $text = 'في صباح هادئ من أيام الشتاء، جلس الطالب أمام نافذته يقرأ كتابًا قديمًا عن تاريخ المدن العربية، وتوقف عند فصل يتحدث عن الأسواق القديمة والحرف التي اندثرت، فتذكر جده وهو يحكي له عن دكان صغير في طرف السوق، وعن رائحة الخشب والقهوة، وعن أصوات الباعة وهم ينادون على بضائعهم، فابتسم وشعر أن الماضي ما زال قريبًا رغم كل ما تغير.'
+          $txt = Join-Path $work 'text.txt'
+          [System.IO.File]::WriteAllText($txt, $text, (New-Object System.Text.UTF8Encoding($false)))
+          foreach ($sp in @('100','150')) {
+            $out = Join-Path $work ("out" + $sp)
+            New-Item -ItemType Directory -Force -Path $out | Out-Null
+            $job = [ordered]@{
+              tool = 'tts'; mode = 'tts'; kind = 'tts'; op = ''; model = '';
+              ext = ''; args = @(); voice = ''; alt = @();
+              input = $txt; output = $out; model_dir = (Join-Path $root 'models');
+              data_dir = $data; progress = (Join-Path $work ("prog" + $sp + ".jsonl"));
+              speed = $sp; tashkeel = '0'
+            } | ConvertTo-Json -Depth 6
+            $jobPath = Join-Path $work ("job" + $sp + ".json")
+            [System.IO.File]::WriteAllText($jobPath, $job, (New-Object System.Text.UTF8Encoding($false)))
+            $env:PYTHONPATH = $root
+            $env:PYTHONIOENCODING = 'utf-8'
+            "=== speed $sp"
+            $wp = Start-Process -FilePath (Join-Path $root 'python\python.exe') `
+              -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`" --worker `"$jobPath`"" `
+              -WorkingDirectory $root -PassThru `
+              -RedirectStandardOutput (Join-Path $work ("out$sp.txt")) -RedirectStandardError (Join-Path $work ("err$sp.txt"))
+            if (-not $wp.WaitForExit(1500000)) { $wp.Kill(); "worker timeout" }
+            "worker exit: $($wp.ExitCode)"
+            Get-Content (Join-Path $work ("prog" + $sp + ".jsonl")) -Tail 6 -ErrorAction SilentlyContinue
+            Get-Content (Join-Path $work ("err$sp.txt")) -Tail 10 -ErrorAction SilentlyContinue
+            $files = @(Get-ChildItem $out -File -ErrorAction SilentlyContinue)
+            "files: $($files.Count)"
+            $files | ForEach-Object { "$($_.Name) | $($_.Length)" }
+          }
+      - name: Upload samples
+        uses: actions/upload-artifact@v4
+        with:
+          name: tts-samples
+          path: ${{ runner.temp }}/tts/out*/**/*.wav
+          if-no-files-found: warn

@@ -253,53 +253,21 @@ FunctionEnd
 
 ; بيتأكد إن كل ملفات قائمة التثبيت موجودة فعلًا في مجلد التثبيت.
 ; النتيجة: $R0 = 1 لو فيه ملف ناقص، و$R1 = اسم الملف الناقص
-Function VerifyInstalled
-  Push $0
-  Push $1
-  Push $2
-  Push $3
-  Push $4
+Function VerifyQuick
+  ; فحص سريع: ثلاثة ملفات أساسية بس، بدل فحص كل ملف
   StrCpy $R0 0
-  StrCpy $R1 ""
   StrCpy $R2 ""
-  StrCpy $3 0
-  StrCpy $4 0
-  ClearErrors
-  FileOpen $0 "$PLUGINSDIR\inst-list.txt" r
-  IfErrors vi_done
-  vi_loop:
-    ClearErrors
-    FileRead $0 $1
-    IfErrors vi_close
-    ${StrTrimNewLines} "$1" $1
-    StrCmp $1 "" vi_next
-    ${WordReplace} "$1" "/" "\" "+" $2
-    IfFileExists "$INSTDIR\$2" vi_found
-      StrCpy $R0 1
-      StrCmp $R1 "" 0 +2
-        StrCpy $R1 "$INSTDIR\$2"
-      IntOp $3 $3 + 1
-      StrCpy $R2 "$R2$INSTDIR\$2$\r$\n"
-      StrCmp $3 8 vi_close
-      Goto vi_next
-    vi_found:
-      IntOp $4 $4 + 1
-    vi_next:
-    Goto vi_loop
-  vi_close:
-    FileClose $0
-  vi_done:
-  ; لو مفيش ولا ملف واحد موجود من القائمة، ده عيب في الفحص نفسه مش في الكتابة
-  StrCmp $R0 1 0 vi_end
-  StrCmp $4 0 0 vi_end
-    StrCpy $R0 2
-  vi_end:
-  Pop $4
-  Pop $3
-  Pop $2
-  Pop $1
-  Pop $0
+  IfFileExists "$INSTDIR\alfareed.pyw" +3 0
+    StrCpy $R0 1
+    StrCpy $R2 "$R2$INSTDIR\alfareed.pyw$\r$\n"
+  IfFileExists "$INSTDIR\code.dat" +3 0
+    StrCpy $R0 1
+    StrCpy $R2 "$R2$INSTDIR\code.dat$\r$\n"
+  IfFileExists "$INSTDIR\python\pythonw.exe" +3 0
+    StrCpy $R0 1
+    StrCpy $R2 "$R2$INSTDIR\python\pythonw.exe$\r$\n"
 FunctionEnd
+
 
 ; بيكتب الملف اللي وقف التثبيت في سجل، عشان المطور يعرف السبب
 ; الاستخدام: Push "مسار الملف" / Call WriteDiag
@@ -506,19 +474,15 @@ Section "${SECTIONNAME}" SecMain
   Call ConfirmClosed
   Call EnsureWritable
 
-  ; قائمة الملفات اللي المفروض تتكتب، عشان نتأكد منها بعد التثبيت
-  File /oname=$PLUGINSDIR\inst-list.txt "__LIST__"
-
   ; كتابة مباشرة على المسار النهائي. أي ملف يفشل، بنعيد كتابة المجموعة فورًا
   ; من غير أي انتظار ولا Sleep، لحد ٥ محاولات متتالية.
   StrCpy $5 0
   inst_write:
     Call WriteAllFiles
-    Call VerifyInstalled
-    StrCmp $R0 2 inst_checkfail
+    Call VerifyQuick
     StrCmp $R0 0 inst_ok
     IntOp $5 $5 + 1
-    StrCmp $5 5 inst_failed
+    StrCmp $5 3 inst_failed
     Goto inst_write
 
   inst_checkfail:

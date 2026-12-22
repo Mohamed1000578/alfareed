@@ -1,0 +1,103 @@
+name: verify-full
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerverify.txt'
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install published build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\setup.exe" $a.url
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S" -PassThru
+          if (-not $p.WaitForExit(900000)) { $p.Kill(); throw 'installer hung' }
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          "installed"
+          $global:LASTEXITCODE = 0
+
+      - name: Download models through the app's own downloader
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $env:ALF_ROOT = $root
+          $env:PYTHONPATH = $root
+          $env:PYTHONIOENCODING = 'utf-8'
+          & (Join-Path $root 'python\python.exe') (Join-Path $PWD 'inst\dl_models.py') 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\dl.txt"
+          "dl exit: $LASTEXITCODE"
+          $global:LASTEXITCODE = 0
+
+      - name: Run every tool
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          New-Item -ItemType Directory -Force -Path $data | Out-Null
+          $work = Join-Path $env:RUNNER_TEMP 'tools'
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          Copy-Item 'inst\sample.wav' (Join-Path $work 'speech.wav') -Force
+          $speech = Join-Path $work 'speech.wav'
+          $txt = Join-Path $work 'text.txt'
+          'بسم الله الرحمن الرحيم. هذا اختبار لأداة تحويل النص إلى كلام داخل البرنامج.' | Out-File -FilePath $txt -Encoding utf8
+          $env:ALF_ROOT = $root
+          $env:PYTHONPATH = $root
+          $env:PYTHONIOENCODING = 'utf-8'
+          $voice = (& (Join-Path $root 'python\python.exe') (Join-Path $PWD 'inst\pick_voice.py') 2>$null) -join ''
+          "voice: $voice"
+          $tools = @(
+            @{ k='fast'; kind='pymss'; model='leap_voc'; input=$speech },
+            @{ k='stems6'; kind='stems6'; model=''; input=$speech },
+            @{ k='dereverb'; kind='pymss'; model='dereverb_echo'; input=$speech },
+            @{ k='dereverb2'; kind='mossformer'; model=''; input=$speech },
+            @{ k='breath'; kind='pymss'; model='breath_db'; input=$speech },
+            @{ k='silence'; kind='ffmpeg'; model=''; input=$speech },
+            @{ k='denoise'; kind='deepfilter'; model=''; input=$speech },
+            @{ k='transcribe'; kind='whisper'; model=''; input=$speech },
+            @{ k='convert'; kind='ffmpeg'; model=''; input=$speech },
+            @{ k='tts'; kind='tts'; model=''; input=$txt }
+          )
+          foreach ($t in $tools) {
+            try {
+              $out = Join-Path $work ('out-' + $t.k)
+              New-Item -ItemType Directory -Force -Path $out | Out-Null
+              $job = [ordered]@{
+                tool = $t.k; mode = $t.k; kind = $t.kind; op = ''; model = $t.model;
+                ext = 'mp3'; args = @(); voice = $voice; alt = @();
+                input = $t.input; output = $out; model_dir = (Join-Path $root 'models');
+                data_dir = $data; progress = (Join-Path $work ('prog-' + $t.k + '.jsonl'));
+                speed = '150'; tashkeel = '0'
+              } | ConvertTo-Json -Depth 6
+              $jp = Join-Path $work ('job-' + $t.k + '.json')
+              [System.IO.File]::WriteAllText($jp, $job, (New-Object System.Text.UTF8Encoding($false)))
+              $sw = [System.Diagnostics.Stopwatch]::StartNew()
+              $wp = Start-Process -FilePath (Join-Path $root 'python\python.exe') `
+                -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`" --worker `"$jp`"" `
+                -WorkingDirectory $root -PassThru -RedirectStandardOutput (Join-Path $work ('o-' + $t.k + '.txt')) -RedirectStandardError (Join-Path $work ('e-' + $t.k + '.txt'))
+              if (-not $wp.WaitForExit(1800000)) { $wp.Kill(); "TIMEOUT $($t.k)" }
+              $sw.Stop()
+              $files = @(Get-ChildItem $out -Recurse -File -ErrorAction SilentlyContinue)
+              $fatal = (Select-String -Path (Join-Path $work ('prog-' + $t.k + '.jsonl')) -Pattern 'fatal|error' -ErrorAction SilentlyContinue | Select-Object -Last 1)
+              "{0,-10} rc={1,-3} {2,7:N1}s files={3}  {4}" -f $t.k, $wp.ExitCode, $sw.Elapsed.TotalSeconds, $files.Count, $(if ($fatal) { $fatal.Line } else { '' })
+              if ($files.Count -gt 0) { "  out: $($files[0].Name) $($files[0].Length) bytes" }
+              $err = (Get-Content (Join-Path $work ('e-' + $t.k + '.txt')) -ErrorAction SilentlyContinue | Select-Object -Last 3)
+              if ($err) { "  err: $($err -join ' | ')" }
+            } catch {
+              "FAILED $($t.k): $($_.Exception.Message)"
+            }
+          }
+          $global:LASTEXITCODE = 0

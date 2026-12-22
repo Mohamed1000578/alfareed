@@ -33,6 +33,13 @@ jobs:
           "payload MB: $([math]::Round((($files | Measure-Object Length -Sum).Sum)/1MB,1))"
           $global:LASTEXITCODE = 0
 
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /VERSION
+          $global:LASTEXITCODE = 0
+
       - name: Build the two payload variants
         shell: pwsh
         run: |

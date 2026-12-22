@@ -1,0 +1,45 @@
+name: boot
+on:
+  workflow_dispatch:
+  push:
+    branches: [ wintest ]
+jobs:
+  boot:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: download-installer
+        shell: pwsh
+        run: |
+          $u = 'https://github.com/Mohamed1000578/alfareed/releases/download/v1.1.0/alfareed-setup.exe'
+          curl.exe -L --retry 3 --retry-delay 5 -o "$env:RUNNER_TEMP\setup.exe" $u
+          "setup bytes: $((Get-Item "$env:RUNNER_TEMP\setup.exe").Length)"
+      - name: install-silent
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList '/S' -PassThru
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Seconds 6
+            $n = 0
+            if (Test-Path $root) { $n = (Get-ChildItem $root -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count }
+            if ($p.HasExited) { break }
+            if ($n -gt 9000) { break }
+          }
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+          "file count: $((Get-ChildItem $root -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count)"
+      - name: start-app
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          $p = Start-Process -FilePath (Join-Path $root 'python\python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru -RedirectStandardOutput "$env:TEMP\app-out.txt" -RedirectStandardError "$env:TEMP\app-err.txt"
+          Start-Sleep -Seconds 25
+          "alive: $(-not $p.HasExited)"
+          if ($p.HasExited) { "exit code: $($p.ExitCode)" }
+          "--- stdout"; Get-Content "$env:TEMP\app-out.txt" -ErrorAction SilentlyContinue | Select-Object -Last 30
+          "--- stderr"; Get-Content "$env:TEMP\app-err.txt" -ErrorAction SilentlyContinue | Select-Object -Last 40
+          "--- app log"; if (Test-Path $data) { Get-ChildItem $data -Recurse -Include *.log,*.txt -File -ErrorAction SilentlyContinue | ForEach-Object { "=== $($_.Name)"; Get-Content $_.FullName -Tail 12 } }
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }

@@ -1,7 +1,9 @@
 import os, sys, traceback
 from urllib.parse import urlparse
-root = os.environ.get('ALF_ROOT') or os.getcwd()
+root = sys.argv[1] if len(sys.argv) > 1 else (os.environ.get('ALF_ROOT') or os.getcwd())
 sys.path.insert(0, root)
+print('root=%s alf=%s' % (root, os.path.isdir(os.path.join(root, 'alf'))), flush=True)
+print('sys.path[:4]=%r' % (sys.path[:4],), flush=True)
 from alf import models, download, ttsengine  # noqa
 
 def show(tag, items):

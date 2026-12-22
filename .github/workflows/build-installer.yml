@@ -1,5 +1,9 @@
 name: build-installer
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger.txt'
 permissions:
   contents: write
 

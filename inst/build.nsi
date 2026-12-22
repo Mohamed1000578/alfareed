@@ -482,7 +482,7 @@ FunctionEnd
 Function WriteAllFiles
   SetOutPath "$INSTDIR"
   SetOverwrite try
-  File /r /x manifest.txt /x inst-list.txt /x alf /x __pycache__ /x *.pyc "${SRC}/*.*"
+  File /r /x manifest.txt /x inst-list.txt /x alf /x __pycache__ /x *.pyc "${SRC}\*.*"
 FunctionEnd
 
 Section "${SECTIONNAME}" SecMain

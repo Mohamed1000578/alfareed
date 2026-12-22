@@ -38,7 +38,10 @@ jobs:
           $un2 = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SawtShams'
           New-Item -Path $un2 -Force | Out-Null
           Set-ItemProperty -Path $un2 -Name 'DisplayName' -Value 'فصل الصوت'
-          Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'AlFareed' -Value (Join-Path $old 'alfareed.vbs')
+          try {
+            New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Force -ErrorAction SilentlyContinue | Out-Null
+            Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'AlFareed' -Value ('wscript.exe "' + (Join-Path $old 'alfareed.vbs') + '"') -ErrorAction SilentlyContinue
+          } catch { }
           $oldData = Join-Path $env:LOCALAPPDATA 'Solo'
           New-Item -ItemType Directory -Force -Path $oldData | Out-Null
           'x' | Out-File (Join-Path $oldData 'settings.txt')

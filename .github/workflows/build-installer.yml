@@ -76,7 +76,7 @@ jobs:
           "installed files: $((Get-ChildItem $root -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count)"
           $data = Join-Path $env:LOCALAPPDATA 'الفريد'
           "installed: $(Test-Path (Join-Path $root 'python\pythonw.exe'))"
-          $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') `
+          $p = Start-Process -FilePath (Join-Path $root 'python\python.exe') `
             -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" `
             -WorkingDirectory $root -PassThru `
             -RedirectStandardOutput "$env:TEMP\app-out.txt" -RedirectStandardError "$env:TEMP\app-err.txt"
@@ -90,8 +90,14 @@ jobs:
             Get-Content (Join-Path $data 'alfareed.log') -Tail 12
             "--- guard lines"
             Select-String -Path (Join-Path $data 'alfareed.log') -Pattern 'موقوف|جسر المطور' -SimpleMatch:$false | Select-Object -Last 5 | ForEach-Object { $_.Line }
-            "--- registration lines (must be empty)"
-            Select-String -Path (Join-Path $data 'alfareed.log') -Pattern 'تسجيل التثبيت' | ForEach-Object { $_.Line }
+            "--- successful registration lines (must be empty)"
+            $reg = Select-String -Path (Join-Path $data 'alfareed.log') -Pattern 'تسجيل التثبيت: تم'
+            $reg | ForEach-Object { $_.Line }
+            if ($reg) { throw 'the app registered an install from CI' }
+            "--- guard line present"
+            $guard = Select-String -Path (Join-Path $data 'alfareed.log') -Pattern 'الاتصال بالخادم موقوف'
+            if (-not $guard) { throw 'guard line missing from log' }
+            $guard | Select-Object -Last 1 | ForEach-Object { $_.Line }
           }
           $alive = -not $p.HasExited
           if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }

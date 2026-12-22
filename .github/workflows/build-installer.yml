@@ -55,7 +55,7 @@ jobs:
           $nsi = $nsi.Replace('__SRC__', "$env:RUNNER_TEMP\payload")
           $nsi = $nsi.Replace('__OUT__', "$env:RUNNER_TEMP\alfareed-setup.exe")
           $nsi = $nsi.Replace('__LIST__', "$PWD\inst\inst-list.txt")
-          Set-Content -Path "$env:RUNNER_TEMP\build.nsi" -Value $nsi -Encoding UTF8
+          [System.IO.File]::WriteAllText("$env:RUNNER_TEMP\build.nsi", $nsi, (New-Object System.Text.UTF8Encoding($true)))
           & "C:\Program Files (x86)\NSIS\makensis.exe" "$env:RUNNER_TEMP\build.nsi"
           $f = Get-Item "$env:RUNNER_TEMP\alfareed-setup.exe"
           "built: $($f.Length)"

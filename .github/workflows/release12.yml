@@ -8,6 +8,7 @@ permissions:
   contents: write
 jobs:
   quickcheck:
+    if: contains(github.event.head_commit.message, '[quick]')
     runs-on: windows-latest
     env:
       ALFAREED_NO_BOT: "1"

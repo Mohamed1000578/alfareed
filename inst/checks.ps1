@@ -13,9 +13,12 @@ public class W {
 "@
 
 function Get-AppWindow {
-  $p = Get-Process python* -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-  if (-not $p) { return $null }
-  return $p.MainWindowHandle
+  $cand = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle }
+  $hit = $cand | Where-Object { $_.MainWindowTitle -like '*الفريد*' } | Select-Object -First 1
+  if (-not $hit) { $hit = $cand | Where-Object { $_.ProcessName -like 'python*' } | Select-Object -First 1 }
+  if (-not $hit) { return $null }
+  "window: process=$($hit.ProcessName) title=$($hit.MainWindowTitle)"
+  return $hit.MainWindowHandle
 }
 
 function Shot-Brightness([IntPtr]$hwnd) {

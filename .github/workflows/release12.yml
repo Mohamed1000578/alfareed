@@ -34,7 +34,7 @@ jobs:
           $want = (Get-FileHash inst\code.dat -Algorithm SHA256).Hash.ToLower()
           $got = (Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower()
           "code.dat want=$want got=$got"
-          if ($want -ne $got) { throw 'code.dat was not replaced' }"
+          if ($want -ne $got) { throw 'code.dat was not replaced' }
       - name: Launch and check dark
         shell: pwsh
         run: |

@@ -36,11 +36,15 @@ jobs:
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           $p = Start-Process -FilePath (Join-Path $root 'python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
           Start-Sleep -Seconds 30
-          try { & "$PWD\inst\checks.ps1" -Root $root -Mode dark }
-          catch {
-            "DARK_CHECK_ERROR: $($_.Exception.Message)"
-            Get-Content (Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log') -Tail 30
+          $log = Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log'
+          try {
+            & "$PWD\inst\checks.ps1" -Root $root -Mode dark *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt"
+          } catch {
+            "DARK_CHECK_ERROR: $($_.Exception.Message)" | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt" -Append
+            Get-Content $log -Tail 30 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt" -Append
             throw
+          } finally {
+            Copy-Item $log "$env:RUNNER_TEMP\app.log" -Force -ErrorAction SilentlyContinue
           }
       - name: Check light
         shell: pwsh
@@ -73,7 +77,8 @@ jobs:
           if-no-files-found: ignore
           path: |
             ${{ runner.temp }}/shot-*.png
-            ${{ runner.temp }}/alfareed.log
+            ${{ runner.temp }}/check-*.txt
+            ${{ runner.temp }}/app.log
 
   build:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[full]')
@@ -140,13 +145,15 @@ jobs:
           $p = Start-Process -FilePath (Join-Path $root 'python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
           Start-Sleep -Seconds 30
           $ErrorActionPreference = 'Continue'
+          $log = Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log'
           try {
-            & "$PWD\inst\checks.ps1" -Root $root -Mode dark
+            & "$PWD\inst\checks.ps1" -Root $root -Mode dark *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt"
           } catch {
-            "DARK_CHECK_ERROR: $($_.Exception.Message)"
-            "--- app log tail"
-            Get-Content (Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log') -Tail 25
+            "DARK_CHECK_ERROR: $($_.Exception.Message)" | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt" -Append
+            Get-Content $log -Tail 25 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt" -Append
             throw
+          } finally {
+            Copy-Item $log "$env:RUNNER_TEMP\app.log" -Force -ErrorAction SilentlyContinue
           }
 
       - name: Light mode check
@@ -192,7 +199,8 @@ jobs:
           if-no-files-found: ignore
           path: |
             ${{ runner.temp }}/shot-*.png
-            ${{ runner.temp }}/alfareed-setup.exe
+            ${{ runner.temp }}/check-*.txt
+            ${{ runner.temp }}/app.log
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4

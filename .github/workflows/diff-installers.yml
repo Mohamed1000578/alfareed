@@ -71,9 +71,12 @@ jobs:
           "lzma2 exe bytes: $((Get-Item "$env:RUNNER_TEMP\bench-lzma2.exe").Length)"
           $q = Join-Path $env:RUNNER_TEMP 'lz'
           & $sz x "$env:RUNNER_TEMP\bench-lzma2.exe" "-o$q" -y | Select-Object -Last 1
-          Get-ChildItem $q -File | ForEach-Object { "wrapper file: $($_.Name) $($_.Length)" }
+          Get-ChildItem $q -Recurse -File | ForEach-Object { "wrapper file: $($_.FullName.Substring($q.Length + 1)) $($_.Length)" }
+          $inner = Get-ChildItem $q -Recurse -Filter 'payload.7z' | Select-Object -First 1
+          if (-not $inner) { throw 'payload.7z not found inside wrapper' }
+          "inner payload: $($inner.FullName) $($inner.Length)"
           $q2 = Join-Path $env:RUNNER_TEMP 'lz2'
-          & $sz x (Join-Path $q 'payload.7z') "-o$q2" -y | Select-Object -Last 1
+          & $sz x $inner.FullName "-o$q2" -y | Select-Object -Last 1
           $files = @(Get-ChildItem $q2 -Recurse -File)
           "lzma2 payload files: $($files.Count) bytes: $(($files | Measure-Object Length -Sum).Sum)"
           $rows = $files | ForEach-Object { '{0}`t{1}`t{2}' -f $_.FullName.Substring($q2.Length + 1), $_.Length, (Get-FileHash $_.FullName -Algorithm SHA256).Hash }

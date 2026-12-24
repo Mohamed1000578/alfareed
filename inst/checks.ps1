@@ -66,14 +66,26 @@ $bright = Shot-Brightness $hwnd
 if ($Mode -eq 'dark' -and $bright -gt 110) { throw "dark mode not applied, brightness $bright" }
 if ($Mode -eq 'light' -and $bright -lt 140) { throw "light mode not applied, brightness $bright" }
 
-# الانتقال إلى تبويب الإعدادات قبل البحث عن المربع (Ctrl+Tab داخل شريط التبويبات)
-try {
-  $ws = New-Object -ComObject WScript.Shell
-  [void]$ws.AppActivate($hwnd.ToInt32())
-  Start-Sleep -Milliseconds 700
-  $ws.SendKeys('^{TAB}')
-  Start-Sleep -Seconds 2
-} catch { "tab switch failed: $_" }
+# الانتقال إلى تبويب الإعدادات عبر UIA قبل البحث عن المربع
+$auto = [System.Windows.Automation.AutomationElement]::RootElement
+$tabCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'الإعدادات')
+$tab = $auto.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $tabCond)
+"settings tab found: $([bool]$tab) type=$(if ($tab) { $tab.Current.ControlType.ProgrammaticName } else { '-' })"
+if ($tab) {
+  try {
+    $sel = $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+    $sel.Select()
+    "tab selected via UIA"
+  } catch {
+    "tab select failed: $($_.Exception.Message)"
+    try {
+      $inv = $tab.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+      $inv.Invoke()
+      "tab invoked via UIA"
+    } catch { "tab invoke failed: $($_.Exception.Message)" }
+  }
+  Start-Sleep -Seconds 3
+}
 
 $all = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
   [System.Windows.Automation.TreeScope]::Descendants,

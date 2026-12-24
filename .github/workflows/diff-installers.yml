@@ -1,0 +1,124 @@
+name: diff-installers
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerdiff.txt'
+permissions:
+  contents: read
+
+jobs:
+  diff:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download published installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\published.exe" $a.url
+          "published bytes: $((Get-Item "$env:RUNNER_TEMP\published.exe").Length)"
+          $global:LASTEXITCODE = 0
+
+      - name: Extract published payload and manifest
+        shell: pwsh
+        run: |
+          $p = Join-Path $env:RUNNER_TEMP 'pub'
+          & "C:\Program Files\7-Zip\7z.exe" x "$env:RUNNER_TEMP\published.exe" "-o$p" -y | Select-Object -Last 1
+          $files = @(Get-ChildItem $p -Recurse -File)
+          "published payload files: $($files.Count) bytes: $(($files | Measure-Object Length -Sum).Sum)"
+          $rows = $files | ForEach-Object { '{0}`t{1}`t{2}' -f $_.FullName.Substring($p.Length + 1), $_.Length, (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
+          $rows | Sort-Object | Set-Content -Path "$env:RUNNER_TEMP\manifest-pub.txt" -Encoding utf8
+          "manifest lines: $((Get-Content "$env:RUNNER_TEMP\manifest-pub.txt").Count)"
+          $global:LASTEXITCODE = 0
+
+      - name: Build the LZMA2 variant and extract its manifest
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress | Out-Null
+          $p = Join-Path $env:RUNNER_TEMP 'pub'
+          $sz = 'C:\Program Files\7-Zip\7z.exe'
+          & $sz a -t7z "$env:RUNNER_TEMP\payload-lzma2.7z" "$p\*" -m0=lzma2 -mx=5 -mmt=on -bso0 -bsp0
+          "lzma2 archive bytes: $((Get-Item "$env:RUNNER_TEMP\payload-lzma2.7z").Length)"
+          $lines = @(
+            'Unicode true',
+            'Name "bench-lzma2"',
+            ('OutFile "' + $env:RUNNER_TEMP + '\bench-lzma2.exe"'),
+            'InstallDir "$LOCALAPPDATA\Programs\الفريد"',
+            'RequestExecutionLevel user',
+            'SetCompressor zlib',
+            'Section',
+            '  SetDetailsPrint none',
+            '  InitPluginsDir',
+            ('  File /oname=$PLUGINSDIR\7z.exe "' + $sz + '"'),
+            ('  File /oname=$PLUGINSDIR\payload.7z "' + $env:RUNNER_TEMP + '\payload-lzma2.7z"'),
+            '  nsExec::ExecToStack ''"$PLUGINSDIR\7z.exe" x "$PLUGINSDIR\payload.7z" -o"$INSTDIR" -y -bso0 -bsp0''',
+            '  Pop $0',
+            '  Pop $1',
+            'SectionEnd'
+          )
+          $nsi = "$env:RUNNER_TEMP\bench-lzma2.nsi"
+          [System.IO.File]::WriteAllLines($nsi, $lines, (New-Object System.Text.UTF8Encoding($true)))
+          & "C:\Program Files (x86)\NSIS\makensis.exe" $nsi | Select-Object -Last 1
+          "lzma2 exe bytes: $((Get-Item "$env:RUNNER_TEMP\bench-lzma2.exe").Length)"
+          $q = Join-Path $env:RUNNER_TEMP 'lz'
+          & $sz x "$env:RUNNER_TEMP\bench-lzma2.exe" "-o$q" -y | Select-Object -Last 1
+          Get-ChildItem $q -File | ForEach-Object { "wrapper file: $($_.Name) $($_.Length)" }
+          $q2 = Join-Path $env:RUNNER_TEMP 'lz2'
+          & $sz x (Join-Path $q 'payload.7z') "-o$q2" -y | Select-Object -Last 1
+          $files = @(Get-ChildItem $q2 -Recurse -File)
+          "lzma2 payload files: $($files.Count) bytes: $(($files | Measure-Object Length -Sum).Sum)"
+          $rows = $files | ForEach-Object { '{0}`t{1}`t{2}' -f $_.FullName.Substring($q2.Length + 1), $_.Length, (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
+          $rows | Sort-Object | Set-Content -Path "$env:RUNNER_TEMP\manifest-lz.txt" -Encoding utf8
+          "manifest lines: $((Get-Content "$env:RUNNER_TEMP\manifest-lz.txt").Count)"
+          $global:LASTEXITCODE = 0
+
+      - name: Compare manifests
+        shell: pwsh
+        run: |
+          $pub = @{}
+          foreach ($l in Get-Content "$env:RUNNER_TEMP\manifest-pub.txt") {
+            $f = $l -split '`t'
+            if ($f.Count -ge 3) { $pub[$f[0]] = @($f[1], $f[2]) }
+          }
+          $lz = @{}
+          foreach ($l in Get-Content "$env:RUNNER_TEMP\manifest-lz.txt") {
+            $f = $l -split '`t'
+            if ($f.Count -ge 3) { $lz[$f[0]] = @($f[1], $f[2]) }
+          }
+          "pub files: $($pub.Count) lz files: $($lz.Count)"
+          $onlyPub = @($pub.Keys | Where-Object { -not $lz.ContainsKey($_) })
+          $onlyLz = @($lz.Keys | Where-Object { -not $pub.ContainsKey($_) })
+          "ONLY IN PUBLISHED: $($onlyPub.Count)"
+          $onlyPub | Sort-Object | Select-Object -First 40 | ForEach-Object { "  - $_ $($pub[$_][0])" }
+          "ONLY IN LZMA2: $($onlyLz.Count)"
+          $onlyLz | Sort-Object | Select-Object -First 40 | ForEach-Object { "  + $_ $($lz[$_][0])" }
+          $diff = @()
+          foreach ($k in $pub.Keys) {
+            if ($lz.ContainsKey($k)) {
+              if ($pub[$k][0] -ne $lz[$k][0]) { $diff += "SIZE $k pub=$($pub[$k][0]) lz=$($lz[$k][0])" }
+              elseif ($pub[$k][1] -ne $lz[$k][1]) { $diff += "HASH $k" }
+            }
+          }
+          "CHANGED FILES: $($diff.Count)"
+          $diff | Select-Object -First 40 | ForEach-Object { "  ~ $_" }
+          $sp = 0; $sl = 0
+          foreach ($k in $pub.Keys) { $sp += [int64]$pub[$k][0] }
+          foreach ($k in $lz.Keys) { $sl += [int64]$lz[$k][0] }
+          "SUM published payload bytes: $sp"
+          "SUM lzma2 payload bytes: $sl"
+          "SUM delta bytes: $($sl - $sp)"
+          $pe = (Get-Item "$env:RUNNER_TEMP\published.exe").Length
+          $le = (Get-Item "$env:RUNNER_TEMP\bench-lzma2.exe").Length
+          "exe published: $pe"
+          "exe lzma2: $le"
+          "exe delta: $($le - $pe)"
+          $global:LASTEXITCODE = 0

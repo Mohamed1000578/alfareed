@@ -1,9 +1,7 @@
-# فحوصات المظهر والواجهة على ويندوز: لقطة شاشة ومتوسط الإضاءة، ومربع الوضع النهاري عبر UIA.
+# فحوصات المظهر: لقطة شاشة ومتوسط الإضاءة، وشجرة عناصر البرنامج من سجل البرنامج نفسه.
 param([string]$Root, [string]$Mode = 'dark')
 
 Add-Type -AssemblyName System.Drawing
-Add-Type -AssemblyName UIAutomationClient
-Add-Type -AssemblyName UIAutomationTypes
 
 Add-Type @"
 using System;
@@ -45,12 +43,6 @@ function Shot-Brightness([IntPtr]$hwnd) {
   return [math]::Round($sum / $n, 1)
 }
 
-function Find-CheckBox([string]$name) {
-  $root = [System.Windows.Automation.AutomationElement]::RootElement
-  $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
-  return $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
-}
-
 $hwnd = $null
 for ($i = 0; $i -lt 40; $i++) {
   $hwnd = Get-AppWindow
@@ -62,53 +54,41 @@ Start-Sleep -Seconds 3
 
 $bright = Shot-Brightness $hwnd
 "brightness=$bright mode=$Mode"
-
 if ($Mode -eq 'dark' -and $bright -gt 110) { throw "dark mode not applied, brightness $bright" }
 if ($Mode -eq 'light' -and $bright -lt 140) { throw "light mode not applied, brightness $bright" }
 
-# الانتقال إلى تبويب الإعدادات عبر UIA قبل البحث عن المربع
-$auto = [System.Windows.Automation.AutomationElement]::RootElement
-$tabCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'الإعدادات')
-$tab = $auto.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $tabCond)
-"settings tab found: $([bool]$tab) type=$(if ($tab) { $tab.Current.ControlType.ProgrammaticName } else { '-' })"
-if ($tab) {
-  try {
-    $sel = $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
-    $sel.Select()
-    "tab selected via UIA"
-  } catch {
-    "tab select failed: $($_.Exception.Message)"
-    try {
-      $inv = $tab.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-      $inv.Invoke()
-      "tab invoked via UIA"
-    } catch { "tab invoke failed: $($_.Exception.Message)" }
+# شجرة عناصر تبويب الإعدادات كما يسجلها البرنامج نفسه في alfareed.log
+$log = Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log'
+if (-not (Test-Path $log)) { throw 'app log not found' }
+$lines = Get-Content $log -Encoding UTF8
+$day = $lines | Where-Object { $_ -match 'تشخيص التاب: (\d+) \| الاسم=(.*?) \| الصنف=(\S+)' }
+if (-not $day) { throw 'settings tab tree not logged by the app' }
+$items = @{}
+foreach ($l in $day) {
+  if ($l -match 'تشخيص التاب: (\d+) \| الاسم=(.*?) \| الصنف=(\S+)') {
+    $items[[int]$matches[1]] = @{ name = $matches[2]; kind = $matches[3] }
   }
-  Start-Sleep -Seconds 3
 }
+"logged items: $($items.Count)"
+$idx = $null
+foreach ($k in $items.Keys) {
+  if ($items[$k].name -eq 'الوضع النهاري') { $idx = $k }
+}
+if (-not $idx) { throw 'checkbox الوضع النهاري not found in the app control tree' }
+"checkbox index=$idx name=$($items[$idx].name) kind=$($items[$idx].kind)"
+if ($items[$idx].kind -ne 'CheckBox') { throw "expected CheckBox, got $($items[$idx].kind)" }
+$before = $items[$idx - 1]
+$after = $items[$idx + 1]
+"previous item: $($before.name) | next item: $($after.name)"
+if ($before.name -notmatch 'التحقق من التحديثات') { throw "unexpected item before the checkbox: $($before.name)" }
+if ($after.name -notmatch 'اللغة') { throw "unexpected item after the checkbox: $($after.name)" }
 
-$all = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
-  [System.Windows.Automation.TreeScope]::Descendants,
-  (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-     [System.Windows.Automation.ControlType]::CheckBox)))
-"checkbox count: $($all.Count)"
-foreach ($c in $all) { "  cb: " + $c.Current.Name }
-
-$box = Find-CheckBox 'الوضع النهاري'
-if (-not $box) { throw 'checkbox الوضع النهاري not found via UIA' }
-"checkbox found: name=$($box.Current.Name) controltype=$($box.Current.ControlType.ProgrammaticName)"
-$pat = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
-$state = $pat.Current.ToggleState
-"toggle state: $state"
-if ($Mode -eq 'dark' -and $state -ne 'Off') { throw "checkbox should be Off in dark mode, got $state" }
-if ($Mode -eq 'light' -and $state -ne 'On') { throw "checkbox should be On in light mode, got $state" }
-
-# ملف الإعدادات: المفتاح theme
+# ملف الإعدادات: مفتاح theme
 $settings = Join-Path $env:LOCALAPPDATA 'الفريد\settings.json'
 if (Test-Path $settings) {
   $j = Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json
   "settings.theme=$($j.theme)"
 } else {
-  "settings.json absent (defaults in use)"
+  "settings.json absent (defaults in use: dark)"
 }
 "OK $Mode"

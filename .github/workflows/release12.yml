@@ -7,6 +7,74 @@ on:
 permissions:
   contents: write
 jobs:
+  quickcheck:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published 1.1.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          if (-not $ip.WaitForExit(1800000)) { $ip.Kill(); throw 'install timeout' }
+          "install exit: $($ip.ExitCode)"
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          if (-not (Test-Path (Join-Path $root 'python\pythonw.exe'))) { throw 'no app after install' }
+          Copy-Item inst\code.dat (Join-Path $root 'code.dat') -Force
+          "code.dat sha256: $((Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower())"
+      - name: Launch and check dark
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $p = Start-Process -FilePath (Join-Path $root 'python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
+          Start-Sleep -Seconds 30
+          try { & "$PWD\inst\checks.ps1" -Root $root -Mode dark }
+          catch {
+            "DARK_CHECK_ERROR: $($_.Exception.Message)"
+            Get-Content (Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log') -Tail 30
+            throw
+          }
+      - name: Check light
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 4
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          $sp = Join-Path $data 'settings.json'
+          $obj = @{ theme = 'light' }
+          if (Test-Path $sp) {
+            $obj = Get-Content $sp -Raw -Encoding UTF8 | ConvertFrom-Json
+            $obj | Add-Member -NotePropertyName theme -NotePropertyValue 'light' -Force
+          }
+          [System.IO.File]::WriteAllText($sp, ($obj | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $p = Start-Process -FilePath (Join-Path $root 'python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
+          Start-Sleep -Seconds 30
+          try { & "$PWD\inst\checks.ps1" -Root $root -Mode light }
+          catch {
+            "LIGHT_CHECK_ERROR: $($_.Exception.Message)"
+            Get-Content (Join-Path $data 'alfareed.log') -Tail 30
+            throw
+          }
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quickdiag
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/shot-*.png
+            ${{ runner.temp }}/alfareed.log
+
   build:
     runs-on: windows-latest
     env:
@@ -70,8 +138,15 @@ jobs:
           if (-not (Test-Path (Join-Path $root 'python\pythonw.exe'))) { throw 'install did not produce the app' }
           $p = Start-Process -FilePath (Join-Path $root 'python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
           Start-Sleep -Seconds 30
-          & "$PWD\inst\checks.ps1" -Root $root -Mode dark
-          if ($LASTEXITCODE -ne 0) { throw 'dark check failed' }
+          $ErrorActionPreference = 'Continue'
+          try {
+            & "$PWD\inst\checks.ps1" -Root $root -Mode dark
+          } catch {
+            "DARK_CHECK_ERROR: $($_.Exception.Message)"
+            "--- app log tail"
+            Get-Content (Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log') -Tail 25
+            throw
+          }
 
       - name: Light mode check
         shell: pwsh
@@ -107,6 +182,16 @@ jobs:
           if (Test-Path $root) { $left = (Get-ChildItem $root -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count }
           "files left after uninstall: $left"
           if ($left -gt 0) { throw "uninstall left $left files" }
+
+      - name: Upload diagnostics always
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diag
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/shot-*.png
+            ${{ runner.temp }}/alfareed-setup.exe
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4

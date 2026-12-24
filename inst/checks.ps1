@@ -66,6 +66,22 @@ $bright = Shot-Brightness $hwnd
 if ($Mode -eq 'dark' -and $bright -gt 110) { throw "dark mode not applied, brightness $bright" }
 if ($Mode -eq 'light' -and $bright -lt 140) { throw "light mode not applied, brightness $bright" }
 
+# الانتقال إلى تبويب الإعدادات قبل البحث عن المربع (Ctrl+Tab داخل شريط التبويبات)
+try {
+  $ws = New-Object -ComObject WScript.Shell
+  [void]$ws.AppActivate($hwnd.ToInt32())
+  Start-Sleep -Milliseconds 700
+  $ws.SendKeys('^{TAB}')
+  Start-Sleep -Seconds 2
+} catch { "tab switch failed: $_" }
+
+$all = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+  [System.Windows.Automation.TreeScope]::Descendants,
+  (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+     [System.Windows.Automation.ControlType]::CheckBox)))
+"checkbox count: $($all.Count)"
+foreach ($c in $all) { "  cb: " + $c.Current.Name }
+
 $box = Find-CheckBox 'الوضع النهاري'
 if (-not $box) { throw 'checkbox الوضع النهاري not found via UIA' }
 "checkbox found: name=$($box.Current.Name) controltype=$($box.Current.ControlType.ProgrammaticName)"

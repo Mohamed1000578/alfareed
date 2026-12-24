@@ -27,8 +27,14 @@ jobs:
           "install exit: $($ip.ExitCode)"
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           if (-not (Test-Path (Join-Path $root 'python\pythonw.exe'))) { throw 'no app after install' }
+          # المثبت بيشغّل البرنامج في الآخر: نقفله قبل استبدال الكود
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 5
           Copy-Item inst\code.dat (Join-Path $root 'code.dat') -Force
-          "code.dat sha256: $((Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower())"
+          $want = (Get-FileHash inst\code.dat -Algorithm SHA256).Hash.ToLower()
+          $got = (Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower()
+          "code.dat want=$want got=$got"
+          if ($want -ne $got) { throw 'code.dat was not replaced' }"
       - name: Launch and check dark
         shell: pwsh
         run: |

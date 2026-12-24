@@ -27,9 +27,13 @@ jobs:
           "install exit: $($ip.ExitCode)"
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           if (-not (Test-Path (Join-Path $root 'python\pythonw.exe'))) { throw 'no app after install' }
-          # المثبت بيشغّل البرنامج في الآخر: نقفله قبل استبدال الكود
+          # المثبت بيشغّل البرنامج في الآخر: نقفله ونمسح علم الإقلاع قبل استبدال الكود
+          Start-Sleep -Seconds 10
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-          Start-Sleep -Seconds 5
+          Start-Sleep -Seconds 8
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          Remove-Item (Join-Path $data 'boot-open.flag') -Force -ErrorAction SilentlyContinue
+          Get-ChildItem $data -Filter '*.lock' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
           Copy-Item inst\code.dat (Join-Path $root 'code.dat') -Force
           $want = (Get-FileHash inst\code.dat -Algorithm SHA256).Hash.ToLower()
           $got = (Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower()

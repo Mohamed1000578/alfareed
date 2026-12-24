@@ -216,23 +216,23 @@ jobs:
           $srv = Start-Process -FilePath (Join-Path $root 'python.exe') -ArgumentList '-m','http.server','8765','--bind','127.0.0.1' -WorkingDirectory $serve -PassThru
           Start-Sleep -Seconds 3
           $harness = @'
-import os, sys, json, time
-HERE = os.path.dirname(os.path.abspath(__file__))
-src = open(os.path.join(HERE, 'alfareed.pyw'), encoding='utf-8').read()
-exec(src.split('def main(')[0])
-from alf import updates, codeupdate, version
-updates.VERSION_URL = 'http://127.0.0.1:8765/version.json'
-print('VERSION_BEFORE=' + version.APP_VERSION)
-info = updates.check(timeout=25)
-print('CHECK=' + json.dumps({k: info.get(k) for k in ('ok', 'version', 'size', 'sha256', 'error')}, ensure_ascii=False))
-print('IS_NEWER=' + str(updates.is_newer(info.get('version') or '', version.APP_VERSION)))
-plan = codeupdate.available(info)
-print('CODE_AVAILABLE=' + json.dumps(plan, ensure_ascii=False)[:400] if plan else 'CODE_AVAILABLE=None')
-zp = codeupdate.download_package(info)
-print('DOWNLOADED=' + str(zp))
-ok, why = codeupdate.apply_package(zp, info)
-print('APPLIED=%s WHY=%s' % (ok, why))
-'@
+          import os, sys, json, time
+          HERE = os.path.dirname(os.path.abspath(__file__))
+          src = open(os.path.join(HERE, 'alfareed.pyw'), encoding='utf-8').read()
+          exec(src.split('def main(')[0])
+          from alf import updates, codeupdate, version
+          updates.VERSION_URL = 'http://127.0.0.1:8765/version.json'
+          print('VERSION_BEFORE=' + version.APP_VERSION)
+          info = updates.check(timeout=25)
+          print('CHECK=' + json.dumps({k: info.get(k) for k in ('ok', 'version', 'size', 'sha256', 'error')}, ensure_ascii=False))
+          print('IS_NEWER=' + str(updates.is_newer(info.get('version') or '', version.APP_VERSION)))
+          plan = codeupdate.available(info)
+          print('CODE_AVAILABLE=' + json.dumps(plan, ensure_ascii=False)[:400] if plan else 'CODE_AVAILABLE=None')
+          zp = codeupdate.download_package(info)
+          print('DOWNLOADED=' + str(zp))
+          ok, why = codeupdate.apply_package(zp, info)
+          print('APPLIED=%s WHY=%s' % (ok, why))
+          '@
           [System.IO.File]::WriteAllText((Join-Path $root 'harness.py'), $harness, (New-Object System.Text.UTF8Encoding($false)))
           & (Join-Path $root 'python.exe') (Join-Path $root 'harness.py')
           $srv | Stop-Process -Force -ErrorAction SilentlyContinue

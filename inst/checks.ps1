@@ -8,6 +8,8 @@ using System;
 using System.Runtime.InteropServices;
 public class W {
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 }
 "@
@@ -17,42 +19,64 @@ function Get-AppWindow {
   $hit = $cand | Where-Object { $_.MainWindowTitle -like '*الفريد*' } | Select-Object -First 1
   if (-not $hit) { $hit = $cand | Where-Object { $_.ProcessName -like 'python*' } | Select-Object -First 1 }
   if (-not $hit) { return $null }
-  "window: process=$($hit.ProcessName) title=$($hit.MainWindowTitle)"
+  Write-Host "window: process=$($hit.ProcessName) title=$($hit.MainWindowTitle)"
   return $hit.MainWindowHandle
 }
 
+function Sample-Bitmap($bmp, $w, $h) {
+  $sum = 0.0; $n = 0; $max = 0
+  for ($x = 6; $x -lt ($w - 6); $x += 29) {
+    for ($y = 6; $y -lt ($h - 6); $y += 29) {
+      $c = $bmp.GetPixel($x, $y)
+      $v = ($c.R + $c.G + $c.B) / 3.0
+      $sum += $v; $n++
+      if ($v -gt $max) { $max = $v }
+    }
+  }
+  if ($n -eq 0) { throw 'no samples' }
+  return @{ avg = [math]::Round($sum / $n, 1); max = [math]::Round($max, 1); n = $n }
+}
+
 function Shot-Brightness([IntPtr]$hwnd) {
+  [void][W]::SetForegroundWindow($hwnd)
+  Start-Sleep -Seconds 2
   $r = New-Object W+RECT
   [void][W]::GetWindowRect($hwnd, [ref]$r)
   $w = $r.Right - $r.Left
   $h = $r.Bottom - $r.Top
   if ($w -lt 50 -or $h -lt 50) { throw "window too small: $w x $h" }
+
+  # الطريقة الأولى: رسم النافذة نفسها في صورة (ما بتتأثرش بتغطية نوافذ تانية)
   $bmp = New-Object System.Drawing.Bitmap $w, $h
   $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
-  $bmp.Save("$env:RUNNER_TEMP\shot-$Mode.png", [System.Drawing.Imaging.ImageFormat]::Png)
-  $sum = 0.0
-  $n = 0
-  for ($x = 6; $x -lt ($w - 6); $x += 29) {
-    for ($y = 6; $y -lt ($h - 6); $y += 29) {
-      $c = $bmp.GetPixel($x, $y)
-      $sum += ($c.R + $c.G + $c.B) / 3.0
-      $n++
-    }
-  }
+  $hdc = $g.GetHdc()
+  $printed = [W]::PrintWindow($hwnd, $hdc, 2)
+  $g.ReleaseHdc($hdc)
   $g.Dispose()
+  $res = Sample-Bitmap $bmp $w $h
+  $source = 'printwindow'
+  if (-not $printed -or $res.max -lt 8) {
+    # الطريقة التانية: تصوير الشاشة عند مكان النافذة
+    $g2 = [System.Drawing.Graphics]::FromImage($bmp)
+    $g2.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
+    $g2.Dispose()
+    $res = Sample-Bitmap $bmp $w $h
+    $source = 'screen'
+  }
+  $bmp.Save("$env:RUNNER_TEMP\shot-$Mode.png", [System.Drawing.Imaging.ImageFormat]::Png)
   $bmp.Dispose()
-  if ($n -eq 0) { throw 'no samples' }
-  return [math]::Round($sum / $n, 1)
+  Write-Host "capture source=$source printed=$printed samples=$($res.n) max=$($res.max)"
+  if ($res.max -lt 8) { throw 'capture came out black, cannot judge appearance' }
+  return $res.avg
 }
 
-$hwnd = $null
+$hwnd = [IntPtr]::Zero
 for ($i = 0; $i -lt 40; $i++) {
-  $hwnd = Get-AppWindow
-  if ($hwnd) { break }
+  $hwnd = [IntPtr](Get-AppWindow | Select-Object -Last 1)
+  if ($hwnd -ne [IntPtr]::Zero) { break }
   Start-Sleep -Seconds 2
 }
-if (-not $hwnd) { throw 'app window did not appear' }
+if ($hwnd -eq [IntPtr]::Zero) { throw 'app window did not appear' }
 Start-Sleep -Seconds 3
 
 $bright = Shot-Brightness $hwnd

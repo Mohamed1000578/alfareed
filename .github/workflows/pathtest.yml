@@ -50,11 +50,10 @@ jobs:
           "===== A: Arabic path + Arabic TEMP + models present (denoise picker)"
           $env:ALF_TOOL = '6'
           $env:ALF_STUB_MODELS = '1'
-          $p = Start-Process -FilePath $py -ArgumentList @($script) -PassThru
-          if (-not $p.WaitForExit(90000)) { $p.Kill(); 'TIMEOUT A' }
-          "exitA=$($p.ExitCode)"
-          $f = Join-Path $env:TEMP 'tp7-6.txt'
-          if (Test-Path $f) { Get-Content $f } else { 'no output A' }
+          "py exists: $(Test-Path $py) | script exists: $(Test-Path $script) | ar=$ar"
+          & $py $script *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\A-out.txt"
+          "exitA=$LASTEXITCODE"
+          Get-ChildItem $ar -Filter 'tp7-*.txt' | ForEach-Object { "file: $($_.FullName)"; Get-Content $_.FullName }
 
           "===== B: models folder removed (question must appear, no crash)"
           Remove-Item (Join-Path $ar 'models') -Recurse -Force -ErrorAction SilentlyContinue
@@ -62,11 +61,9 @@ jobs:
           Remove-Item (Join-Path $env:LOCALAPPDATA 'الفريد\models') -Recurse -Force -ErrorAction SilentlyContinue
           $env:ALF_TOOL = '6'
           $env:ALF_STUB_MODELS = '0'
-          $p2 = Start-Process -FilePath $py -ArgumentList @($script) -PassThru
-          if (-not $p2.WaitForExit(90000)) { $p2.Kill(); 'TIMEOUT B' }
-          "exitB=$($p2.ExitCode)"
-          $f2 = Join-Path $env:TEMP 'tp7-6.txt'
-          if (Test-Path $f2) { Get-Content $f2 } else { 'no output B' }
+          & $py $script *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\B-out.txt"
+          "exitB=$LASTEXITCODE"
+          Get-ChildItem $ar -Filter 'tp7-*.txt' | ForEach-Object { "file: $($_.FullName)"; Get-Content $_.FullName }
           "--- crash events since start"
           $mark = (Get-Date).AddMinutes(-8)
           $ev = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $mark } -ErrorAction SilentlyContinue |
@@ -80,15 +77,15 @@ jobs:
           $env:TMP = $long
           $env:ALF_TOOL = '6'
           $env:ALF_STUB_MODELS = '1'
-          $p3 = Start-Process -FilePath $py -ArgumentList @($script) -PassThru
-          if (-not $p3.WaitForExit(90000)) { $p3.Kill(); 'TIMEOUT C' }
-          "exitC=$($p3.ExitCode)"
-          $f3 = Join-Path $long 'tp7-6.txt'
-          if (Test-Path $f3) { Get-Content $f3 } else { 'no output C' }
+          & $py $script *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\C-out.txt"
+          "exitC=$LASTEXITCODE"
+          Get-ChildItem $long -Filter 'tp7-*.txt' | ForEach-Object { "file: $($_.FullName)"; Get-Content $_.FullName }
       - name: Upload
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pathtest
           if-no-files-found: ignore
-          path: ${{ runner.temp }}/**/tp7-*.txt
+          path: |
+            ${{ runner.temp }}/**/tp7-*.txt
+            ${{ runner.temp }}/*-out.txt

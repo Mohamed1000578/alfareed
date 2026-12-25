@@ -48,6 +48,8 @@ jobs:
           $n = (Get-ChildItem $ar -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
           "files in arabic copy: $n"
           if ($n -lt 5000) { throw 'copy looks incomplete' }
+          Copy-Item inst\toolpick2.py (Join-Path $ar 'toolpick2.py') -Force
+          "harness copied: $(Test-Path (Join-Path $ar 'toolpick2.py'))"
           New-Item -ItemType Directory -Force -Path 'C:\مستخدم عربي\AppData\Local' | Out-Null
           New-Item -ItemType Directory -Force -Path 'C:\مستخدم عربي\مؤقت' | Out-Null
           "--- path lengths"
@@ -146,6 +148,29 @@ jobs:
             Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting|.NET Runtime|Application Hang' }
           if (-not $ev) { 'none' } else { foreach ($e in $ev) { "== $($e.TimeCreated) | $($e.ProviderName) | id=$($e.Id)"; $e.Message } }
 
+      - name: Variant E - new 1.2.1 code in the Arabic path
+        shell: pwsh
+        run: |
+          $ar = 'C:\مستخدم عربي\برامج\الفريد'
+          Copy-Item inst\code.dat (Join-Path $ar 'code.dat') -Force
+          "code sha: $((Get-FileHash (Join-Path $ar 'code.dat') -Algorithm SHA256).Hash.ToLower())"
+          $env:LOCALAPPDATA = 'C:\مستخدم عربي\AppData\Local'
+          $env:APPDATA = 'C:\مستخدم عربي\AppData\Roaming'
+          $env:TEMP = 'C:\مستخدم عربي\مؤقت'
+          $env:TMP = $env:TEMP
+          $env:ALF_ORDER = 'before'
+          $env:ALF_THEME = 'dark'
+          $mark = Get-Date
+          & (Join-Path $ar 'python\python.exe') (Join-Path $ar 'toolpick2.py') *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\E-run.txt"
+          "exit: $LASTEXITCODE"
+          Copy-Item "$env:TEMP\toolpick-before-dark.txt" "$env:RUNNER_TEMP\E-steps.txt" -Force -ErrorAction SilentlyContinue
+          "--- paths line from the app log"
+          Select-String -Path 'C:\مستخدم عربي\AppData\Local\الفريد\alfareed.log' -Pattern 'المسارات:|المؤقت:' -ErrorAction SilentlyContinue | Select-Object -Last 4 | ForEach-Object { $_.Line }
+          "--- crash events"
+          $ev = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $mark } -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting|.NET Runtime|Application Hang' }
+          if (-not $ev) { 'none' } else { foreach ($e in $ev) { "== $($e.TimeCreated) | $($e.ProviderName) | id=$($e.Id)"; $e.Message } }
+
       - name: Upload
         if: always()
         uses: actions/upload-artifact@v4
@@ -157,3 +182,4 @@ jobs:
             ${{ runner.temp }}/B-*.txt
             ${{ runner.temp }}/C-*.txt
             ${{ runner.temp }}/D-*.txt
+            ${{ runner.temp }}/E-*.txt

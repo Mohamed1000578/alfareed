@@ -334,6 +334,9 @@ jobs:
           HERE = os.path.dirname(os.path.abspath(__file__))
           src = open(os.path.join(HERE, 'alfareed.pyw'), encoding='utf-8').read()
           exec(src.split('def main(')[0])
+          # تحميل كتلة الكود وتركيب مستورد alf قبل أي استيراد
+          _load_blobs()
+          _install()
           from alf import updates, codeupdate, version
           updates.VERSION_URL = 'http://127.0.0.1:8765/version.json'
           print('VERSION_BEFORE=' + version.APP_VERSION)
@@ -341,15 +344,18 @@ jobs:
           print('CHECK=' + json.dumps({k: info.get(k) for k in ('ok', 'version', 'size', 'sha256', 'error')}, ensure_ascii=False))
           print('IS_NEWER=' + str(updates.is_newer(info.get('version') or '', version.APP_VERSION)))
           plan = codeupdate.available(info)
-          print('CODE_AVAILABLE=' + json.dumps(plan, ensure_ascii=False)[:400] if plan else 'CODE_AVAILABLE=None')
-          zp = codeupdate.download_package(info)
-          print('DOWNLOADED=' + str(zp))
+          print('CODE_AVAILABLE=' + (json.dumps(plan, ensure_ascii=False)[:400] if plan else 'None'))
+          zp, derr = codeupdate.download_package(info)
+          print('DOWNLOADED=%r ERR=%s' % (zp, derr))
           ok, why = codeupdate.apply_package(zp, info)
           print('APPLIED=%s WHY=%s' % (ok, why))
+          sys.exit(0 if ok else 1)
           '@
           [System.IO.File]::WriteAllText((Join-Path $root 'harness.py'), $harness, (New-Object System.Text.UTF8Encoding($false)))
           & (Join-Path $root 'python\python.exe') (Join-Path $root 'harness.py')
+          $harnessExit = $LASTEXITCODE
           $srv | Stop-Process -Force -ErrorAction SilentlyContinue
+          if ($harnessExit -ne 0) { throw "تطبيق تحديث الكود فشل (exit $harnessExit)" }
           "--- code.dat sha256 after apply: $((Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower())"
           "--- log tail after apply"
           Get-Content (Join-Path $data 'alfareed.log') -Tail 12

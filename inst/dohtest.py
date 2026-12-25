@@ -7,6 +7,12 @@ import os
 import socket
 import sys
 
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+
 os.environ['ALFAREED_TEST_DEVICE'] = '1'
 os.environ['ALF_ALLOW_NET'] = '1'
 os.environ.pop('ALFAREED_NO_BOT', None)

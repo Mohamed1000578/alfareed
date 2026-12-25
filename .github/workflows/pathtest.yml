@@ -1,0 +1,94 @@
+name: pathtest
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerpathtest.txt'
+permissions:
+  contents: read
+jobs:
+  paths:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published 1.1.0 silently
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALFAREED_NO_BOT: "1"
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          $ip.WaitForExit()
+          "install exit: $($ip.ExitCode)"
+          Start-Sleep -Seconds 8
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 4
+      - name: Arabic path, missing models, long TEMP
+        shell: pwsh
+        run: |
+          $src = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $ar = Join-Path $env:RUNNER_TEMP 'مجلد عربي للفريد'
+          New-Item -ItemType Directory -Force -Path $ar | Out-Null
+          Copy-Item "$src\*" $ar -Recurse -Force
+          Copy-Item inst\code.dat (Join-Path $ar 'code.dat') -Force
+          Copy-Item inst\toolpick7.py (Join-Path $ar 'toolpick7.py') -Force
+          "code sha: $((Get-FileHash (Join-Path $ar 'code.dat') -Algorithm SHA256).Hash.ToLower().Substring(0,12))"
+          $env:GITHUB_ACTIONS = ''
+          $env:CI = ''
+          $env:ALFAREED_TEST_DEVICE = '1'
+          $env:ALFAREED_NO_BOT = '1'
+          $env:TEMP = $ar
+          $env:TMP = $ar
+          $py = Join-Path $ar 'python\python.exe'
+          $script = Join-Path $ar 'toolpick7.py'
+
+          "===== A: Arabic path + Arabic TEMP + models present (denoise picker)"
+          $env:ALF_TOOL = '6'
+          $env:ALF_STUB_MODELS = '1'
+          $p = Start-Process -FilePath $py -ArgumentList @($script) -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); 'TIMEOUT A' }
+          "exitA=$($p.ExitCode)"
+          $f = Join-Path $env:TEMP 'tp7-6.txt'
+          if (Test-Path $f) { Get-Content $f } else { 'no output A' }
+
+          "===== B: models folder removed (question must appear, no crash)"
+          Remove-Item (Join-Path $ar 'models') -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $env:LOCALAPPDATA 'Programs\الفريد\models') -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item (Join-Path $env:LOCALAPPDATA 'الفريد\models') -Recurse -Force -ErrorAction SilentlyContinue
+          $env:ALF_TOOL = '6'
+          $env:ALF_STUB_MODELS = '0'
+          $p2 = Start-Process -FilePath $py -ArgumentList @($script) -PassThru
+          if (-not $p2.WaitForExit(90000)) { $p2.Kill(); 'TIMEOUT B' }
+          "exitB=$($p2.ExitCode)"
+          $f2 = Join-Path $env:TEMP 'tp7-6.txt'
+          if (Test-Path $f2) { Get-Content $f2 } else { 'no output B' }
+          "--- crash events since start"
+          $mark = (Get-Date).AddMinutes(-8)
+          $ev = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $mark } -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting|Application Hang' }
+          if (-not $ev) { 'no crashes' } else { foreach ($e in $ev) { "CRASH $($e.TimeCreated) $($e.ProviderName)" } }
+
+          "===== C: very long TEMP path"
+          $long = Join-Path $env:RUNNER_TEMP ('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\cccccccccccccccccccccccccccccc\dddddddddddddddddddddddddddddd')
+          New-Item -ItemType Directory -Force -Path $long | Out-Null
+          $env:TEMP = $long
+          $env:TMP = $long
+          $env:ALF_TOOL = '6'
+          $env:ALF_STUB_MODELS = '1'
+          $p3 = Start-Process -FilePath $py -ArgumentList @($script) -PassThru
+          if (-not $p3.WaitForExit(90000)) { $p3.Kill(); 'TIMEOUT C' }
+          "exitC=$($p3.ExitCode)"
+          $f3 = Join-Path $long 'tp7-6.txt'
+          if (Test-Path $f3) { Get-Content $f3 } else { 'no output C' }
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pathtest
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/**/tp7-*.txt

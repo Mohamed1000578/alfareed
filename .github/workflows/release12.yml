@@ -314,7 +314,10 @@ jobs:
         run: |
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           $data = Join-Path $env:LOCALAPPDATA 'الفريد'
-          $zip = "$env:RUNNER_TEMP\art\code.zip"
+          $zipItem = Get-ChildItem "$env:RUNNER_TEMP\art" -Recurse -Filter 'code.zip' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $zipItem) { throw 'code.zip not found inside the setup12 artifact' }
+          $zip = $zipItem.FullName
+          "code.zip path: $zip"
           "code.zip bytes: $((Get-Item $zip).Length)"
           $zipHash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
           $size = (Get-Item $zip).Length

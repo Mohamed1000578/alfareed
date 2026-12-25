@@ -174,6 +174,26 @@ jobs:
             Copy-Item $log "$env:RUNNER_TEMP\app.log" -Force -ErrorAction SilentlyContinue
           }
 
+      - name: Clean install - bot registration
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          Remove-Item Env:\ALFAREED_NO_BOT -ErrorAction SilentlyContinue
+          $env:GITHUB_ACTIONS = ''
+          $env:CI = ''
+          $env:TF_BUILD = ''
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
+          $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
+          Start-Sleep -Seconds 50
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          $idf = Join-Path $data 'bot\install-id.txt'
+          if (Test-Path $idf) { "CLEAN-INSTALL-ID: " + ((Get-Content $idf -Raw).Trim()) } else { 'CLEAN-INSTALL-ID: missing' }
+          "--- registration lines (clean install)"
+          Select-String -Path (Join-Path $data 'alfareed.log') -Pattern 'تسجيل التثبيت|تقرير الجهاز|جسر المطور' -ErrorAction SilentlyContinue | Select-Object -Last 12 | ForEach-Object { $_.Line }
+
       - name: Download guard tests
         shell: pwsh
         run: |
@@ -388,8 +408,13 @@ jobs:
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           $data = Join-Path $env:LOCALAPPDATA 'الفريد'
           Remove-Item Env:\ALFAREED_NO_BOT -ErrorAction SilentlyContinue
+          $env:GITHUB_ACTIONS = ''
+          $env:CI = ''
           $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
-          Start-Sleep -Seconds 40
+          Start-Sleep -Seconds 50
+          "--- registration lines (after update)"
+          Select-String -Path (Join-Path $data 'alfareed.log') -Pattern 'تسجيل التثبيت|تقرير الجهاز|جسر المطور' -ErrorAction SilentlyContinue | Select-Object -Last 12 | ForEach-Object { $_.Line }
+          "UPDATE-INSTALL-ID: " + ((Get-Content (Join-Path $data 'bot\install-id.txt') -Raw -ErrorAction SilentlyContinue).Trim())
           & "$PWD\inst\checks.ps1" -Root $root -Mode dark
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 3

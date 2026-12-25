@@ -1,1 +1,1 @@
-run 2026-12-25T00:22:54Z | python\pythonw.exe launch path fix
+run 2026-12-25T00:59:10Z | checks.ps1 handle fix

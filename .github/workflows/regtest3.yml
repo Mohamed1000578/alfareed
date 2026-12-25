@@ -1,0 +1,77 @@
+name: regtest3
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerregtest3.txt'
+permissions:
+  contents: read
+jobs:
+  reg3:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published 1.1.0 silently
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALFAREED_NO_BOT: "1"
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          $ip.WaitForExit()
+          "install exit: $($ip.ExitCode)"
+          Start-Sleep -Seconds 8
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 4
+      - name: Three launches - default base, wrong base, explicit base
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $data | Out-Null
+          Copy-Item inst\code.dat (Join-Path $root 'code.dat') -Force
+          "code sha: $((Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower().Substring(0,12))"
+          $env:GITHUB_ACTIONS = ''
+          $env:CI = ''
+          $env:ALFAREED_TEST_DEVICE = '1'
+          $py = Join-Path $root 'python\python.exe'
+          $entry = Join-Path $root 'alfareed.pyw'
+          $log = Join-Path $data 'alfareed.log'
+          $sp = Join-Path $data 'settings.json'
+
+          function Set-Base($val) {
+            $o = @{}
+            if (Test-Path $sp) { $o = Get-Content $sp -Raw -Encoding UTF8 | ConvertFrom-Json; $h = @{}; $o.PSObject.Properties | ForEach-Object { $h[$_.Name] = $_.Value }; $o = $h }
+            if ($val) { $o['botBase'] = $val } else { $o.Remove('botBase') | Out-Null }
+            [System.IO.File]::WriteAllText($sp, ($o | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
+          }
+
+          function Launch($tag) {
+            "===== launch $tag"
+            $before = if (Test-Path $log) { (Get-Content $log).Count } else { 0 }
+            $p = Start-Process -FilePath $py -ArgumentList @($entry) -PassThru
+            Start-Sleep -Seconds 45
+            Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 3
+            if (Test-Path $log) { Get-Content $log | Select-Object -Skip $before | Select-String -Pattern 'تسجيل|تقرير الجهاز|جسر المطور|IPv4' | ForEach-Object { $_.Line } }
+          }
+
+          Set-Base ''
+          Launch 'A-default-base'
+          Set-Base 'https://example.invalid'
+          Launch 'B-wrong-base'
+          Set-Base 'https://alfareed-bot.alklafmhmdaymn.workers.dev'
+          Launch 'C-explicit-base'
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reg3
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/*.txt

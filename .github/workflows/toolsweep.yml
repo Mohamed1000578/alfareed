@@ -1,0 +1,63 @@
+name: toolsweep
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggertoolsweep.txt'
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published 1.1.0 silently
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALFAREED_NO_BOT: "1"
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          $ip.WaitForExit()
+          "install exit: $($ip.ExitCode)"
+          Start-Sleep -Seconds 8
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 4
+      - name: One process per tool
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          Copy-Item inst\code.dat (Join-Path $root 'code.dat') -Force
+          Copy-Item inst\toolpick3.py (Join-Path $root 'toolpick3.py') -Force
+          "code sha: $((Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower().Substring(0,12))"
+          $py = Join-Path $root 'python\python.exe'
+          $script = Join-Path $root 'toolpick3.py'
+          $env:GITHUB_ACTIONS = ''
+          $env:CI = ''
+          $env:ALFAREED_TEST_DEVICE = '1'
+          $env:ALFAREED_NO_BOT = '1'
+          $keys = @('fast','stems6','dereverb','dereverb2','breath','silence','denoise','transcribe','recite','tts','convert','audiobook')
+          $i = 0
+          foreach ($k in $keys) {
+            $env:ALF_TOOL = "$i"
+            "===== tool $i $k"
+            $p = Start-Process -FilePath $py -ArgumentList @($script) -PassThru
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); "TIMEOUT $k" }
+            "exit=$($p.ExitCode) tool=$k"
+            $f = Join-Path $env:TEMP "tp3-$i.txt"
+            if (Test-Path $f) { Get-Content $f } else { "no output file for $k" }
+            Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            $i++
+          }
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: toolsweep
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/tp3-*.txt

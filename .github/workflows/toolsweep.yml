@@ -33,23 +33,23 @@ jobs:
         run: |
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           Copy-Item inst\code.dat (Join-Path $root 'code.dat') -Force
-          Copy-Item inst\toolpick3.py (Join-Path $root 'toolpick3.py') -Force
+          Copy-Item inst\toolpick4.py (Join-Path $root 'toolpick4.py') -Force
           "code sha: $((Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower().Substring(0,12))"
           $py = Join-Path $root 'python\python.exe'
-          $script = Join-Path $root 'toolpick3.py'
+          $script = Join-Path $root 'toolpick4.py'
           $env:GITHUB_ACTIONS = ''
           $env:CI = ''
           $env:ALFAREED_TEST_DEVICE = '1'
           $env:ALFAREED_NO_BOT = '1'
-          $keys = @('fast','stems6','dereverb','dereverb2','breath','silence','denoise','transcribe','recite','tts','convert','audiobook')
+          $keys = @(0,1,2,3,4,5,6,7,8,9,10)
           $i = 0
           foreach ($k in $keys) {
             $env:ALF_TOOL = "$i"
             "===== tool $i $k"
             $p = Start-Process -FilePath $py -ArgumentList @($script) -PassThru
-            if (-not $p.WaitForExit(120000)) { $p.Kill(); "TIMEOUT $k" }
+            if (-not $p.WaitForExit(90000)) { $p.Kill(); "TIMEOUT $k" }
             "exit=$($p.ExitCode) tool=$k"
-            $f = Join-Path $env:TEMP "tp3-$i.txt"
+            $f = Join-Path $env:TEMP "tp4-$i.txt"
             if (Test-Path $f) { Get-Content $f } else { "no output file for $k" }
             Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             $i++
@@ -60,4 +60,4 @@ jobs:
         with:
           name: toolsweep
           if-no-files-found: ignore
-          path: ${{ runner.temp }}/tp3-*.txt
+          path: ${{ runner.temp }}/tp4-*.txt

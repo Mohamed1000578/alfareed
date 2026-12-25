@@ -1,1 +1,1 @@
-run 2026-12-25T00:59:10Z | checks.ps1 handle fix
+run 2026-12-25T01:34:30Z | drop LASTEXITCODE check

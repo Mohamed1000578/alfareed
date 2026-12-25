@@ -1,0 +1,42 @@
+name: diag-gui
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerdiag2.txt'
+permissions:
+  contents: read
+jobs:
+  gui:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published 1.2
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.2.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\new.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\new.exe" -ArgumentList "/S" -PassThru
+          if (-not $ip.WaitForExit(1800000)) { $ip.Kill(); throw 'install timeout' }
+          Start-Sleep -Seconds 10
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 5
+      - name: Dump UI states
+        shell: pwsh
+        run: |
+          $b64 = 'CkFkZC1UeXBlIC1Bc3NlbWJseU5hbWUgVUlBdXRvbWF0aW9uQ2xpZW50LCBVSUF1dG9tYXRpb25UeXBlcwokcm9vdCA9IEpvaW4tUGF0aCAkZW52OkxPQ0FMQVBQREFUQSAnUHJvZ3JhbXNc2KfZhNmB2LHZitivJwokcHkgPSBKb2luLVBhdGggJHJvb3QgJ3B5dGhvblxweXRob253LmV4ZScKJHAgPSBTdGFydC1Qcm9jZXNzIC1GaWxlUGF0aCAkcHkgLUFyZ3VtZW50TGlzdCAiYCIkKEpvaW4tUGF0aCAkcm9vdCAnYWxmYXJlZWQucHl3JylgIiIgLVdvcmtpbmdEaXJlY3RvcnkgJHJvb3QgLVBhc3NUaHJ1ClN0YXJ0LVNsZWVwIC1TZWNvbmRzIDM1CiRwcm9jID0gR2V0LVByb2Nlc3MgcHl0aG9udyAtRXJyb3JBY3Rpb24gU2lsZW50bHlDb250aW51ZSB8IFdoZXJlLU9iamVjdCB7ICRfLk1haW5XaW5kb3dIYW5kbGUgLW5lIDAgfSB8IFNlbGVjdC1PYmplY3QgLUZpcnN0IDEKaWYgKC1ub3QgJHByb2MpIHsgIk5PIFdJTkRPVyI7IGV4aXQgMCB9CiJ3aW5kb3cgdGl0bGU6ICQoJHByb2MuTWFpbldpbmRvd1RpdGxlKSIKJGVsID0gW1N5c3RlbS5XaW5kb3dzLkF1dG9tYXRpb24uQXV0b21hdGlvbkVsZW1lbnRdOjpGcm9tSGFuZGxlKCRwcm9jLk1haW5XaW5kb3dIYW5kbGUpCiRjb25kID0gTmV3LU9iamVjdCBTeXN0ZW0uV2luZG93cy5BdXRvbWF0aW9uLlByb3BlcnR5Q29uZGl0aW9uKFtTeXN0ZW0uV2luZG93cy5BdXRvbWF0aW9uLkF1dG9tYXRpb25FbGVtZW50XTo6SXNDb250cm9sRWxlbWVudFByb3BlcnR5LCAkdHJ1ZSkKJGFsbCA9ICRlbC5GaW5kQWxsKFtTeXN0ZW0uV2luZG93cy5BdXRvbWF0aW9uLlRyZWVTY29wZV06OkRlc2NlbmRhbnRzLCAkY29uZCkKImVsZW1lbnRzOiAkKCRhbGwuQ291bnQpIgpmb3JlYWNoICgkZSBpbiAkYWxsKSB7CiAgdHJ5IHsKICAgICRuID0gJGUuQ3VycmVudC5OYW1lCiAgICAkdCA9ICRlLkN1cnJlbnQuQ29udHJvbFR5cGUuUHJvZ3JhbW1hdGljTmFtZQogICAgaWYgKCRuIC1hbmQgKCR0IC1tYXRjaCAnQnV0dG9ufENvbWJvQm94fENoZWNrQm94fFRleHR8U2xpZGVyfExpc3QnKSkgewogICAgICAiezB9IHwgZW5hYmxlZD17MX0gfCBmb2N1c2FibGU9ezJ9IHwgb2Zmc2NyZWVuPXszfSIgLWYgJG4sICRlLkN1cnJlbnQuSXNFbmFibGVkLCAkZS5DdXJyZW50LklzS2V5Ym9hcmRGb2N1c2FibGUsICRlLkN1cnJlbnQuSXNPZmZzY3JlZW4KICAgIH0KICB9IGNhdGNoIHt9Cn0KIi0tLSBsb2cgdGFpbCIKJGxvZyA9IEpvaW4tUGF0aCAkZW52OkxPQ0FMQVBQREFUQSAn2KfZhNmB2LHZitivXGFsZmFyZWVkLmxvZycKaWYgKFRlc3QtUGF0aCAkbG9nKSB7IEdldC1Db250ZW50ICRsb2cgLVRhaWwgNjAgfSBlbHNlIHsgJ25vIGxvZycgfQo='
+          [System.IO.File]::WriteAllBytes("$env:RUNNER_TEMP\uia.ps1", [Convert]::FromBase64String($b64))
+          & "$env:RUNNER_TEMP\uia.ps1" 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\uia.txt"
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diag-gui
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/uia.txt

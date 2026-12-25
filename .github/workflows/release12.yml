@@ -45,7 +45,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Continue'
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
-          $p = Start-Process -FilePath (Join-Path $root 'python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
+          $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
           Start-Sleep -Seconds 30
           $log = Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log'
           try {
@@ -72,7 +72,7 @@ jobs:
           }
           [System.IO.File]::WriteAllText($sp, ($obj | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
-          $p = Start-Process -FilePath (Join-Path $root 'python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
+          $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
           Start-Sleep -Seconds 30
           try { & "$PWD\inst\checks.ps1" -Root $root -Mode light }
           catch {
@@ -153,7 +153,13 @@ jobs:
           Start-Sleep -Seconds 3
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           if (-not (Test-Path (Join-Path $root 'python\pythonw.exe'))) { throw 'install did not produce the app' }
-          $p = Start-Process -FilePath (Join-Path $root 'python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
+          # المثبت بيشغّل البرنامج في الآخر: نقفله قبل ما نشغّل نسخة واحدة نظيفة
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 5
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          Remove-Item (Join-Path $data 'boot-open.flag') -Force -ErrorAction SilentlyContinue
+          Get-ChildItem $data -Filter '*.lock' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
           Start-Sleep -Seconds 30
           $ErrorActionPreference = 'Continue'
           $log = Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log'
@@ -182,7 +188,7 @@ jobs:
           }
           [System.IO.File]::WriteAllText($sp, ($obj | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
-          $p = Start-Process -FilePath (Join-Path $root 'python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
+          $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
           Start-Sleep -Seconds 30
           & "$PWD\inst\checks.ps1" -Root $root -Mode light
           if ($LASTEXITCODE -ne 0) { throw 'light check failed' }
@@ -292,7 +298,7 @@ jobs:
           $data = Join-Path $env:LOCALAPPDATA 'الفريد'
           # أول تشغيل على 1.1: يسجّل التثبيت ويكتب رقمه
           Remove-Item Env:\ALFAREED_NO_BOT -ErrorAction SilentlyContinue
-          $p = Start-Process -FilePath (Join-Path $root 'python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
+          $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
           Start-Sleep -Seconds 40
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 3
@@ -318,7 +324,7 @@ jobs:
           $vj = @{ version = '1.2'; url = 'http://127.0.0.1:8765/alfareed-code-1.2.zip'; size = $size; sha256 = $zipHash;
                    code = @{ version = '1.2'; min = '1.0'; url = 'http://127.0.0.1:8765/alfareed-code-1.2.zip'; size = $size; sha256 = $zipHash } } | ConvertTo-Json -Depth 6
           [System.IO.File]::WriteAllText((Join-Path $serve 'version.json'), $vj, (New-Object System.Text.UTF8Encoding($false)))
-          $srv = Start-Process -FilePath (Join-Path $root 'python.exe') -ArgumentList '-m','http.server','8765','--bind','127.0.0.1' -WorkingDirectory $serve -PassThru
+          $srv = Start-Process -FilePath (Join-Path $root 'python\python.exe') -ArgumentList '-m','http.server','8765','--bind','127.0.0.1' -WorkingDirectory $serve -PassThru
           Start-Sleep -Seconds 3
           $harness = @'
           import os, sys, json, time
@@ -339,7 +345,7 @@ jobs:
           print('APPLIED=%s WHY=%s' % (ok, why))
           '@
           [System.IO.File]::WriteAllText((Join-Path $root 'harness.py'), $harness, (New-Object System.Text.UTF8Encoding($false)))
-          & (Join-Path $root 'python.exe') (Join-Path $root 'harness.py')
+          & (Join-Path $root 'python\python.exe') (Join-Path $root 'harness.py')
           $srv | Stop-Process -Force -ErrorAction SilentlyContinue
           "--- code.dat sha256 after apply: $((Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower())"
           "--- log tail after apply"
@@ -351,7 +357,7 @@ jobs:
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           $data = Join-Path $env:LOCALAPPDATA 'الفريد'
           Remove-Item Env:\ALFAREED_NO_BOT -ErrorAction SilentlyContinue
-          $p = Start-Process -FilePath (Join-Path $root 'python.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
+          $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
           Start-Sleep -Seconds 40
           & "$PWD\inst\checks.ps1" -Root $root -Mode dark
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue

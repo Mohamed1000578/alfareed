@@ -1,0 +1,88 @@
+name: diag-1.2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerdiag.txt'
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install 1.1 and snapshot files
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          if (-not $ip.WaitForExit(1800000)) { $ip.Kill(); throw 'old install timeout' }
+          Start-Sleep -Seconds 8
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 4
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          Get-ChildItem $root -Recurse -File | ForEach-Object { "{0}|{1}" -f $_.FullName.Substring($root.Length), $_.Length } | Sort-Object | Set-Content "$env:RUNNER_TEMP\files11.txt" -Encoding UTF8
+          "1.1 files: $((Get-Content "$env:RUNNER_TEMP\files11.txt").Count)"
+          $u = Join-Path $root 'uninstall.exe'
+          if (Test-Path $u) { Start-Process -FilePath $u -ArgumentList '/S' -Wait; Start-Sleep -Seconds 8 }
+          if (Test-Path $root) { "left after 1.1 uninstall: $((Get-ChildItem $root -Recurse -File).Count)" }
+
+      - name: Install published 1.2 and snapshot files
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.2.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\new.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\new.exe" -ArgumentList "/S" -PassThru
+          if (-not $ip.WaitForExit(1800000)) { $ip.Kill(); throw 'new install timeout' }
+          Start-Sleep -Seconds 8
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 4
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          Get-ChildItem $root -Recurse -File | ForEach-Object { "{0}|{1}" -f $_.FullName.Substring($root.Length), $_.Length } | Sort-Object | Set-Content "$env:RUNNER_TEMP\files12.txt" -Encoding UTF8
+          "1.2 files: $((Get-Content "$env:RUNNER_TEMP\files12.txt").Count)"
+          $a1 = Get-Content "$env:RUNNER_TEMP\files11.txt"
+          $b1 = Get-Content "$env:RUNNER_TEMP\files12.txt"
+          $na = $a1 | ForEach-Object { ($_ -split '\|')[0] }
+          $nb = $b1 | ForEach-Object { ($_ -split '\|')[0] }
+          "--- only in one of them"
+          Compare-Object $na $nb | ForEach-Object { "{0} {1}" -f $_.SideIndicator, $_.InputObject } | Select-Object -First 80
+          "--- same path different size"
+          $da = @{}; foreach ($l in $a1) { $p = $l -split '\|'; $da[$p[0]] = $p[1] }
+          $db = @{}; foreach ($l in $b1) { $p = $l -split '\|'; $db[$p[0]] = $p[1] }
+          $diff = @()
+          foreach ($k in $db.Keys) { if ($da.ContainsKey($k) -and $da[$k] -ne $db[$k]) { $diff += ("SIZE {0} {1} -> {2}" -f $k, $da[$k], $db[$k]) } }
+          $diff | Select-Object -First 80
+
+      - name: Exercise the 1.2 code paths
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $py = Join-Path $root 'python\python.exe'
+          $b64 = 'aW1wb3J0IG9zLCBzeXMsIGpzb24sIHRyYWNlYmFjawpIRVJFID0gb3MucGF0aC5kaXJuYW1lKG9zLnBhdGguYWJzcGF0aChfX2ZpbGVfXykpCnNyYyA9IG9wZW4ob3MucGF0aC5qb2luKEhFUkUsICdhbGZhcmVlZC5weXcnKSwgZW5jb2Rpbmc9J3V0Zi04JykucmVhZCgpCmV4ZWMoc3JjLnNwbGl0KCdkZWYgbWFpbignKVswXSkKX2xvYWRfYmxvYnMoKTsgX2luc3RhbGwoKQpkZWYgc3RlcChuYW1lLCBmbik6CiAgICB0cnk6CiAgICAgICAgciA9IGZuKCkKICAgICAgICBwcmludCgnT0sgICAlcyAtPiAlcycgJSAobmFtZSwgcikpCiAgICBleGNlcHQgRXhjZXB0aW9uIGFzIGU6CiAgICAgICAgcHJpbnQoJ0ZBSUwgJXMgLT4gJXM6ICVzJyAlIChuYW1lLCB0eXBlKGUpLl9fbmFtZV9fLCBlKSkKICAgICAgICB0cmFjZWJhY2sucHJpbnRfZXhjKCkKZnJvbSBhbGYgaW1wb3J0IHZlcnNpb24sIG5ldCwgbW9kZWxzLCBjYXRhbG9nLCBlbmdpbmUsIHRvb2xzCnByaW50KCdBUFBfVkVSU0lPTicsIHZlcnNpb24uQVBQX1ZFUlNJT04pCnN0ZXAoJ25ldC5jb250ZXh0JywgbGFtYmRhOiB0eXBlKG5ldC5jb250ZXh0KCkpLl9fbmFtZV9fKQpzdGVwKCduZXQud2h5JywgbGFtYmRhOiBuZXQud2h5KCkpCnN0ZXAoJ2NhdGFsb2cua2V5cycsIGxhbWJkYTogbGVuKGNhdGFsb2cuZGF0YSgpKSkKc3RlcCgnU1RPUkVfVE9PTFMnLCBsYW1iZGE6IGxpc3QobW9kZWxzLlNUT1JFX1RPT0xTKSkKZm9yIGsgaW4gKCdmYXN0JywnZGVyZXZlcmInLCdicmVhdGgnLCdkZW5vaXNlJywnZGVyZXZlcmIyJywndHJhbnNjcmliZScsJ3JlY2l0ZScsJ3R0cycpOgogICAgc3RlcCgncGxhbl9taXNzaW5nOicraywgbGFtYmRhIGs9azogKGxlbihtb2RlbHMucGxhbl9taXNzaW5nKGspKSwgbW9kZWxzLnBsYW5fYnl0ZXMobW9kZWxzLnBsYW5fbWlzc2luZyhrKSkpKQpmb3IgayBpbiAoJ2Zhc3QnLCdkZXJldmVyYicsJ2JyZWF0aCcsJ2Rlbm9pc2UnLCdkZXJldmVyYjInKToKICAgIHN0ZXAoJ3JlYWR5X2ZvcjonK2ssIGxhbWJkYSBrPWs6IG1vZGVscy5yZWFkeV9mb3IoaykpCnN0ZXAoJ2ltcG9ydCB1aScsIGxhbWJkYTogX19pbXBvcnRfXygnYWxmLnVpJykudWkuX19uYW1lX18pCnN0ZXAoJ2ltcG9ydCB3b3JrZXInLCBsYW1iZGE6IF9faW1wb3J0X18oJ2FsZi53b3JrZXInKS53b3JrZXIuX19uYW1lX18pCmltcG9ydCB1cmxsaWIucmVxdWVzdApkZWYgZGwoKToKICAgIHUgPSAnaHR0cHM6Ly9naXRodWIuY29tL01vaGFtZWQxMDAwNTc4L2FsZmFyZWVkLWFwcC9yZWxlYXNlcy9kb3dubG9hZC9tb2RlbHMtZGYtMS9kZWVwLWZpbHRlci0wLjUuNi14ODZfNjQtcGMtd2luZG93cy1tc3ZjLmV4ZScKICAgIHJlcSA9IHVybGxpYi5yZXF1ZXN0LlJlcXVlc3QodSwgaGVhZGVycz17J1VzZXItQWdlbnQnOidBbEZhcmVlZC8xLjInfSwgbWV0aG9kPSdIRUFEJykKICAgIHdpdGggdXJsbGliLnJlcXVlc3QudXJsb3BlbihyZXEsIHRpbWVvdXQ9MzAsIGNvbnRleHQ9bmV0LmNvbnRleHQoKSkgYXMgcjoKICAgICAgICByZXR1cm4gci5zdGF0dXMKc3RlcCgnSEVBRCBkZW5vaXNlIG1vZGVsJywgZGwpCg=='
+          [System.IO.File]::WriteAllBytes((Join-Path $root 'diag12.py'), [Convert]::FromBase64String($b64))
+          & $py (Join-Path $root 'diag12.py') 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\diag.txt"
+          "--- log tail"
+          Get-Content (Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log') -Tail 40
+
+      - name: Upload diag
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diag12
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/diag.txt
+            ${{ runner.temp }}/files11.txt
+            ${{ runner.temp }}/files12.txt

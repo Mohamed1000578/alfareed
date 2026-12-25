@@ -240,7 +240,8 @@ if ui is not None:
     on = [getattr(fs, w).enabled for w in ('cSep', 'btnSep', 'btnGo')]
     check('sync-keeps-pick-enabled', all(v is True for v in on), str(on))
 
-    fs._dl_last_done = -1
+    # أول نداء بيثبّت خط الأساس، وبعدها نداء تاني بعد فترة صمت
+    ui.MainFrame._dl_guard(fs, dl)
     fs._dl_last_move = time.time() - 1000
     fs._dl_stop_at = 0.0
     r1 = ui.MainFrame._dl_guard(fs, dl)

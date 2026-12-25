@@ -1,0 +1,76 @@
+name: crashdiag2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggercrash2.txt'
+permissions:
+  contents: read
+jobs:
+  crash:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install published 1.1.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          if (-not $ip.WaitForExit(1800000)) { $ip.Kill(); throw 'install timeout' }
+          "install exit: $($ip.ExitCode)"
+          Start-Sleep -Seconds 8
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 5
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          Remove-Item (Join-Path $data 'boot-open.flag') -Force -ErrorAction SilentlyContinue
+          Get-ChildItem $data -Filter '*.lock' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+          "--- OS"
+          [System.Environment]::OSVersion.VersionString
+          (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').DisplayVersion
+          (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuild
+          "--- wx"
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          & (Join-Path $root 'python\python.exe') -c "import wx; print('wx', wx.version())" 2>&1
+
+      - name: Run variants (dark before/after/show, light before, off)
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          Copy-Item inst\code12pub.dat (Join-Path $root 'code.dat') -Force
+          Copy-Item inst\toolpick2.py (Join-Path $root 'toolpick2.py') -Force
+          $py = Join-Path $root 'python\python.exe'
+          $script = Join-Path $root 'toolpick2.py'
+          $log = Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log'
+          foreach ($v in @(@{o='before';t='dark'}, @{o='after';t='dark'}, @{o='show';t='dark'}, @{o='before';t='light'}, @{o='off';t='dark'})) {
+            $env:ALF_ORDER = $v.o
+            $env:ALF_THEME = $v.t
+            $mark = (Get-Date)
+            "===== variant order=$($v.o) theme=$($v.t)"
+            & $py $script *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\run-$($v.o)-$($v.t).txt"
+            "exit: $LASTEXITCODE"
+            Start-Sleep -Seconds 2
+            "--- crash events since variant start"
+            $ev = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $mark } -ErrorAction SilentlyContinue |
+              Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting|.NET Runtime|Application Hang' }
+            if (-not $ev) { 'none' } else { foreach ($e in $ev) { "== $($e.TimeCreated) | $($e.ProviderName) | id=$($e.Id)"; $e.Message } }
+            "--- appearance lines in app log"
+            Select-String -Path $log -Pattern 'المظهر:' -ErrorAction SilentlyContinue | Select-Object -Last 3 | ForEach-Object { $_.Line }
+          }
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crashdiag2
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/run-*.txt
+            ${{ runner.temp }}/toolpick-*.txt

@@ -236,10 +236,19 @@ jobs:
           $tag = 'v1.2.0'
           $body = @{ tag_name = $tag; name = 'الفريد 1.2'; draft = $true; prerelease = $false;
                      body = 'الفريد 1.2: إصلاح الشهادات، والوضع الليلي افتراضيًا مع مربع الوضع النهاري في الإعدادات.' } | ConvertTo-Json
+          # مسودة واحدة فقط لكل إصدار: نستخدم أحدث مسودة موجودة بدل إنشاء نسخة جديدة كل تشغيل
+          $rel = $null
           try {
-            $rel = Invoke-RestMethod -Method Post -Headers $h -ContentType 'application/json' -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases" -Body $body
-          } catch {
-            $rel = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$tag"
+            $all = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases?per_page=100"
+            $mine = @($all | Where-Object { $_.tag_name -eq $tag -and $_.draft })
+            if ($mine.Count -gt 0) { $rel = $mine | Sort-Object id -Descending | Select-Object -First 1 }
+          } catch { $rel = $null }
+          if (-not $rel) {
+            try {
+              $rel = Invoke-RestMethod -Method Post -Headers $h -ContentType 'application/json' -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases" -Body $body
+            } catch {
+              $rel = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$tag"
+            }
           }
           "release id: $($rel.id) draft: $($rel.draft)"
           $exe = Get-Item "$env:RUNNER_TEMP\alfareed-setup.exe"

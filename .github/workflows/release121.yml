@@ -49,10 +49,10 @@ jobs:
           Start-Sleep -Seconds 30
           $log = Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log'
           try {
-            & "$PWD\inst\checks.ps1" -Root $root -Mode dark *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt"
+            & "$PWD\inst\checks.ps1" -Root $root -Mode light *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-default.txt"
           } catch {
-            "DARK_CHECK_ERROR: $($_.Exception.Message)" | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt" -Append
-            Get-Content $log -Tail 30 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt" -Append
+            "APPEARANCE_CHECK_ERROR: $($_.Exception.Message)" | Tee-Object -FilePath "$env:RUNNER_TEMP\check-default.txt" -Append
+            Get-Content $log -Tail 30 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-default.txt" -Append
             throw
           } finally {
             Copy-Item $log "$env:RUNNER_TEMP\app.log" -Force -ErrorAction SilentlyContinue
@@ -142,7 +142,7 @@ jobs:
           "built bytes: $($f.Length)"
           "sha256: $((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())"
 
-      - name: Silent install, launch, dark check
+      - name: Silent install, launch, appearance check
         shell: pwsh
         run: |
           $exe = "$env:RUNNER_TEMP\alfareed-setup.exe"
@@ -165,10 +165,10 @@ jobs:
           $ErrorActionPreference = 'Continue'
           $log = Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log'
           try {
-            & "$PWD\inst\checks.ps1" -Root $root -Mode dark *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt"
+            & "$PWD\inst\checks.ps1" -Root $root -Mode light *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-default.txt"
           } catch {
-            "DARK_CHECK_ERROR: $($_.Exception.Message)" | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt" -Append
-            Get-Content $log -Tail 25 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt" -Append
+            "APPEARANCE_CHECK_ERROR: $($_.Exception.Message)" | Tee-Object -FilePath "$env:RUNNER_TEMP\check-default.txt" -Append
+            Get-Content $log -Tail 25 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-default.txt" -Append
             throw
           } finally {
             Copy-Item $log "$env:RUNNER_TEMP\app.log" -Force -ErrorAction SilentlyContinue
@@ -390,7 +390,7 @@ jobs:
           Remove-Item Env:\ALFAREED_NO_BOT -ErrorAction SilentlyContinue
           $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
           Start-Sleep -Seconds 40
-          & "$PWD\inst\checks.ps1" -Root $root -Mode dark
+          & "$PWD\inst\checks.ps1" -Root $root -Mode light
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 3
           $idf = Join-Path $data 'bot\install-id.txt'

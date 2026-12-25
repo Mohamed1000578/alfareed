@@ -33,10 +33,10 @@ jobs:
         run: |
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           Copy-Item inst\code.dat (Join-Path $root 'code.dat') -Force
-          Copy-Item inst\toolpick4.py (Join-Path $root 'toolpick4.py') -Force
+          Copy-Item inst\toolpick5.py (Join-Path $root 'toolpick5.py') -Force
           "code sha: $((Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower().Substring(0,12))"
           $py = Join-Path $root 'python\python.exe'
-          $script = Join-Path $root 'toolpick4.py'
+          $script = Join-Path $root 'toolpick5.py'
           $env:GITHUB_ACTIONS = ''
           $env:CI = ''
           $env:ALFAREED_TEST_DEVICE = '1'
@@ -49,7 +49,7 @@ jobs:
             $p = Start-Process -FilePath $py -ArgumentList @($script) -PassThru
             if (-not $p.WaitForExit(90000)) { $p.Kill(); "TIMEOUT $k" }
             "exit=$($p.ExitCode) tool=$k"
-            $f = Join-Path $env:TEMP "tp4-$i.txt"
+            $f = Join-Path $env:TEMP "tp5-$i.txt"
             if (Test-Path $f) { Get-Content $f } else { "no output file for $k" }
             Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             $i++
@@ -60,4 +60,4 @@ jobs:
         with:
           name: toolsweep
           if-no-files-found: ignore
-          path: ${{ runner.temp }}/tp4-*.txt
+          path: ${{ runner.temp }}/tp5-*.txt

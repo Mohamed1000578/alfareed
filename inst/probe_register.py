@@ -2,6 +2,10 @@
 """يفحص اتصال البرنامج نفسه بالعامل المنشور: نفس نداء التسجيل ونفس الجسم."""
 import os
 import sys
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
 
 for k in ('GITHUB_ACTIONS', 'CI', 'TF_BUILD', 'BUILD_BUILDID', 'ALFAREED_NO_BOT', 'ALF_OFFLINE'):
     os.environ.pop(k, None)

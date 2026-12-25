@@ -1,0 +1,99 @@
+name: crashdiag
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggercrash.txt'
+permissions:
+  contents: read
+jobs:
+  crash:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install published 1.1.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          if (-not $ip.WaitForExit(1800000)) { $ip.Kill(); throw 'install timeout' }
+          "install exit: $($ip.ExitCode)"
+          Start-Sleep -Seconds 8
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 5
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          Remove-Item (Join-Path $data 'boot-open.flag') -Force -ErrorAction SilentlyContinue
+          Get-ChildItem $data -Filter '*.lock' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+          "--- windows version"
+          [System.Environment]::OSVersion.VersionString
+          (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').DisplayVersion
+
+      - name: Apply published 1.2 code and run tool/pick test (dark)
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          Copy-Item inst\code12pub.dat (Join-Path $root 'code.dat') -Force
+          Copy-Item inst\toolpick_test.py (Join-Path $root 'toolpick_test.py') -Force
+          "code.dat sha256: $((Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower())"
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          New-Item -ItemType Directory -Force -Path $data | Out-Null
+          Remove-Item "$env:TEMP\toolpick.txt" -Force -ErrorAction SilentlyContinue
+          $env:ALF_THEME = 'dark'
+          & (Join-Path $root 'python\python.exe') (Join-Path $root 'toolpick_test.py') *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\toolpick-dark.txt"
+          "exit: $LASTEXITCODE"
+          Copy-Item "$env:TEMP\toolpick.txt" "$env:RUNNER_TEMP\steps-dark.txt" -Force -ErrorAction SilentlyContinue
+          "--- app log tail"
+          Get-Content (Join-Path $data 'alfareed.log') -Tail 25 -ErrorAction SilentlyContinue
+          "--- boot-fail"
+          Get-Content (Join-Path $data 'boot-fail.txt') -Tail 20 -ErrorAction SilentlyContinue
+
+      - name: Run same test with light theme
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          $sp = Join-Path $data 'settings.json'
+          $obj = @{ theme = 'light' }
+          if (Test-Path $sp) {
+            $obj = Get-Content $sp -Raw -Encoding UTF8 | ConvertFrom-Json
+            $obj | Add-Member -NotePropertyName theme -NotePropertyValue 'light' -Force
+          }
+          [System.IO.File]::WriteAllText($sp, ($obj | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
+          Remove-Item "$env:TEMP\toolpick.txt" -Force -ErrorAction SilentlyContinue
+          $env:ALF_THEME = 'light'
+          & (Join-Path $root 'python\python.exe') (Join-Path $root 'toolpick_test.py') *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\toolpick-light.txt"
+          "exit: $LASTEXITCODE"
+          Copy-Item "$env:TEMP\toolpick.txt" "$env:RUNNER_TEMP\steps-light.txt" -Force -ErrorAction SilentlyContinue
+          "--- appearance lines"
+          Select-String -Path (Join-Path $data 'alfareed.log') -Pattern 'المظهر:' -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
+
+      - name: Windows event log (faulting module)
+        if: always()
+        shell: pwsh
+        run: |
+          $since = (Get-Date).AddMinutes(-25)
+          $ev = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $since } -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting|.NET Runtime|Application Hang' }
+          if (-not $ev) { 'no crash events in the Application log' }
+          foreach ($e in ($ev | Select-Object -First 8)) {
+            "== $($e.TimeCreated) | $($e.ProviderName) | id=$($e.Id)"
+            $e.Message
+          }
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crashdiag
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/toolpick-*.txt
+            ${{ runner.temp }}/steps-*.txt

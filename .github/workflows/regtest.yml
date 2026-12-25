@@ -1,0 +1,65 @@
+name: regtest
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerregtest.txt'
+permissions:
+  contents: read
+jobs:
+  regtest:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published 1.1.0 silently (no network for the app)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALFAREED_NO_BOT: "1"
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          $ip.WaitForExit()
+          "install exit: $($ip.ExitCode)"
+          Start-Sleep -Seconds 8
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 5
+          Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Programs\الفريد') -Filter '*.pyw' | Select-Object -ExpandProperty Name
+      - name: Plant an old credential, put 1.2.1 code, open the app once
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          $bot = Join-Path $data 'bot'
+          New-Item -ItemType Directory -Force -Path $bot | Out-Null
+          [IO.File]::WriteAllText((Join-Path $bot 'install-id.txt'), '7e57c0de7e57c0de7e57c0de7e57c0de')
+          [IO.File]::WriteAllText((Join-Path $bot 'credential.json'), '{"install":"7e57c0de7e57c0de7e57c0de7e57c0de","credential":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}')
+          Copy-Item inst\code.dat (Join-Path $root 'code.dat') -Force
+          "code sha: $((Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower().Substring(0,12))"
+          "credential present: $(Test-Path (Join-Path $bot 'credential.json'))"
+          $env:GITHUB_ACTIONS = ''
+          $env:CI = ''
+          $env:ALFAREED_TEST_DEVICE = '1'
+          $log = Join-Path $data 'alfareed.log'
+          $py = Join-Path $root 'python\python.exe'
+          $entry = Join-Path $root 'alfareed.pyw'
+          "entry exists: $(Test-Path $entry)"
+          $p = Start-Process -FilePath $py -ArgumentList @($entry) -PassThru
+          Start-Sleep -Seconds 50
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 4
+          "===== registration lines"
+          Select-String -Path $log -Pattern 'تسجيل|تقرير الجهاز|الاتصال بالخادم' -ErrorAction SilentlyContinue | ForEach-Object { $_.Line }
+          "===== log tail"
+          Get-Content $log -Tail 30
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regtest-log
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/*.txt

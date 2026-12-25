@@ -1,0 +1,56 @@
+name: guardtest
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerguard.txt'
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published 1.1.0 silently
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALFAREED_NO_BOT: "1"
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          $ip.WaitForExit()
+          "install exit: $($ip.ExitCode)"
+          Start-Sleep -Seconds 8
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 4
+      - name: Guard test with hard timeout and partial output
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          Copy-Item inst\code.dat (Join-Path $root 'code.dat') -Force
+          Copy-Item inst\test_download_guard.py (Join-Path $root 'test_download_guard.py') -Force
+          "code sha: $((Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower().Substring(0,12))"
+          $py = Join-Path $root 'python\python.exe'
+          $script = Join-Path $root 'test_download_guard.py'
+          $out = "$env:RUNNER_TEMP\guard-out.txt"
+          $errf = "$env:RUNNER_TEMP\guard-err.txt"
+          $p = Start-Process -FilePath $py -ArgumentList @($script) -PassThru -RedirectStandardOutput $out -RedirectStandardError $errf -NoNewWindow
+          if (-not $p.WaitForExit(150000)) { $p.Kill(); "KILLED after 150s" } else { "exit=$($p.ExitCode)" }
+          "--- stdout"
+          if (Test-Path $out) { Get-Content $out } else { "no stdout" }
+          "--- stderr"
+          if (Test-Path $errf) { Get-Content $errf } else { "no stderr" }
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: guard-out
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/guard-out.txt
+            ${{ runner.temp }}/guard-err.txt

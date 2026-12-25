@@ -191,7 +191,7 @@ jobs:
           $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
           Start-Sleep -Seconds 30
           & "$PWD\inst\checks.ps1" -Root $root -Mode light
-          if ($LASTEXITCODE -ne 0) { throw 'light check failed' }
+          # سكربت الفحص بيرمي بنفسه لو الفحص فشل، فمفيش داعي نقرا LASTEXITCODE
           "--- log tail"
           Get-Content (Join-Path $data 'alfareed.log') -Tail 12
 

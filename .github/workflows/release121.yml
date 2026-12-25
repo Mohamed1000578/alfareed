@@ -49,10 +49,10 @@ jobs:
           Start-Sleep -Seconds 30
           $log = Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log'
           try {
-            & "$PWD\inst\checks.ps1" -Root $root -Mode light *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-default.txt"
+            & "$PWD\inst\checks.ps1" -Root $root -Mode dark *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt"
           } catch {
-            "APPEARANCE_CHECK_ERROR: $($_.Exception.Message)" | Tee-Object -FilePath "$env:RUNNER_TEMP\check-default.txt" -Append
-            Get-Content $log -Tail 30 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-default.txt" -Append
+            "DARK_CHECK_ERROR: $($_.Exception.Message)" | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt" -Append
+            Get-Content $log -Tail 30 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt" -Append
             throw
           } finally {
             Copy-Item $log "$env:RUNNER_TEMP\app.log" -Force -ErrorAction SilentlyContinue
@@ -74,7 +74,7 @@ jobs:
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
           Start-Sleep -Seconds 30
-          try { & "$PWD\inst\checks.ps1" -Root $root -Mode light }
+          try { & "$PWD\inst\checks.ps1" -Root $root -Mode dark }
           catch {
             "LIGHT_CHECK_ERROR: $($_.Exception.Message)"
             Get-Content (Join-Path $data 'alfareed.log') -Tail 30
@@ -165,10 +165,10 @@ jobs:
           $ErrorActionPreference = 'Continue'
           $log = Join-Path $env:LOCALAPPDATA 'الفريد\alfareed.log'
           try {
-            & "$PWD\inst\checks.ps1" -Root $root -Mode light *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-default.txt"
+            & "$PWD\inst\checks.ps1" -Root $root -Mode dark *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt"
           } catch {
-            "APPEARANCE_CHECK_ERROR: $($_.Exception.Message)" | Tee-Object -FilePath "$env:RUNNER_TEMP\check-default.txt" -Append
-            Get-Content $log -Tail 25 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-default.txt" -Append
+            "DARK_CHECK_ERROR: $($_.Exception.Message)" | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt" -Append
+            Get-Content $log -Tail 25 | Tee-Object -FilePath "$env:RUNNER_TEMP\check-dark.txt" -Append
             throw
           } finally {
             Copy-Item $log "$env:RUNNER_TEMP\app.log" -Force -ErrorAction SilentlyContinue
@@ -202,7 +202,7 @@ jobs:
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
           Start-Sleep -Seconds 30
-          & "$PWD\inst\checks.ps1" -Root $root -Mode light
+          & "$PWD\inst\checks.ps1" -Root $root -Mode dark
           # سكربت الفحص بيرمي بنفسه لو الفحص فشل، فمفيش داعي نقرا LASTEXITCODE
           "--- log tail"
           Get-Content (Join-Path $data 'alfareed.log') -Tail 12
@@ -390,7 +390,7 @@ jobs:
           Remove-Item Env:\ALFAREED_NO_BOT -ErrorAction SilentlyContinue
           $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
           Start-Sleep -Seconds 40
-          & "$PWD\inst\checks.ps1" -Root $root -Mode light
+          & "$PWD\inst\checks.ps1" -Root $root -Mode dark
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 3
           $idf = Join-Path $data 'bot\install-id.txt'

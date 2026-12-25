@@ -180,6 +180,7 @@ jobs:
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           $data = Join-Path $env:LOCALAPPDATA 'الفريد'
           Remove-Item Env:\ALFAREED_NO_BOT -ErrorAction SilentlyContinue
+          $env:ALFAREED_TEST_DEVICE = '1'
           $env:GITHUB_ACTIONS = ''
           $env:CI = ''
           $env:TF_BUILD = ''
@@ -408,6 +409,7 @@ jobs:
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           $data = Join-Path $env:LOCALAPPDATA 'الفريد'
           Remove-Item Env:\ALFAREED_NO_BOT -ErrorAction SilentlyContinue
+          $env:ALFAREED_TEST_DEVICE = '1'
           $env:GITHUB_ACTIONS = ''
           $env:CI = ''
           $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru

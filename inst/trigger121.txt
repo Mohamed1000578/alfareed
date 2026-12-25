@@ -1,1 +1,1 @@
-build 1.2.1 notimeout 171200
+build 1.2.1 botproof 171225

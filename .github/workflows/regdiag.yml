@@ -1,0 +1,49 @@
+name: regdiag
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerreg.txt'
+permissions:
+  contents: read
+jobs:
+  reg:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published 1.1.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          if (-not $ip.WaitForExit(1800000)) { $ip.Kill(); throw 'install timeout' }
+          "install exit: $($ip.ExitCode)"
+          Start-Sleep -Seconds 8
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      - name: Probe registration with 1.2 code (published) and with 1.2.1 code
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          Copy-Item inst\probe_register.py (Join-Path $root 'probe_register.py') -Force
+          foreach ($code in @(@{n='1.2';f='inst\code12pub.dat'}, @{n='1.2.1';f='inst\code.dat'})) {
+            Copy-Item $code.f (Join-Path $root 'code.dat') -Force
+            "===== code $($code.n) sha=$((Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower().Substring(0,12))"
+            $env:GITHUB_ACTIONS = ''
+            $env:CI = ''
+            & (Join-Path $root 'python\python.exe') (Join-Path $root 'probe_register.py') *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\probe-$($code.n).txt"
+            "exit: $LASTEXITCODE"
+          }
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regdiag
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/probe-*.txt

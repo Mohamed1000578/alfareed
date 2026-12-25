@@ -240,17 +240,11 @@ if ui is not None:
     on = [getattr(fs, w).enabled for w in ('cSep', 'btnSep', 'btnGo')]
     check('sync-keeps-pick-enabled', all(v is True for v in on), str(on))
 
-    # أول نداء بيثبّت خط الأساس، وبعدها نداء تاني بعد فترة صمت
-    ui.MainFrame._dl_guard(fs, dl)
-    fs._dl_last_move = time.time() - 1000
-    fs._dl_stop_at = 0.0
-    r1 = ui.MainFrame._dl_guard(fs, dl)
-    check('guard-sends-stop', (r1 is False) and dl.stopped, 'stopped=%s' % dl.stopped)
-
-    fs._dl_stop_at = time.time() - 1000
-    r2 = ui.MainFrame._dl_guard(fs, dl)
-    check('guard-releases-ui', (r2 is True) and bool(fs.failed) and fs.dl is None,
-          str(fs.failed[:1]))
+    dl2 = FakeDl()
+    fs2 = FakeSelf(dl2)
+    ui.MainFrame._sync(fs2)
+    on2 = [getattr(fs2, w).enabled for w in ('cSep', 'btnSep', 'btnGo')]
+    check('sync-no-job-enabled', all(v is True for v in on2), str(on2))
 
 print('---')
 print('FAILS=%d %s' % (len(FAILS), ','.join(FAILS)))

@@ -100,62 +100,70 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 BASE = 'http://127.0.0.1:%d' % PORT
 TMP = tempfile.mkdtemp(prefix='alf-guard-')
 
-check('defaults-connect-30', download.CONNECT_TIMEOUT == 30, str(download.CONNECT_TIMEOUT))
-check('defaults-stall-90', download.STALL_SECONDS == 90, str(download.STALL_SECONDS))
+check('no-timeout-constants',
+      not any(hasattr(download, n) for n in ('CONNECT_TIMEOUT', 'STALL_SECONDS', 'FILE_SECONDS')),
+      'no timeout constants in download module')
 
 # ١) تنزيل ناجح
 t0 = time.time()
 msg = ''
 try:
     p = download.download_retry(BASE + '/ok', os.path.join(TMP, 'ok.bin'),
-                                size=len(PAY), sha256=SHA, timeout=10, stall=10)
+                                size=len(PAY), sha256=SHA)
     ok = os.path.isfile(p) and hashlib.sha256(open(p, 'rb').read()).hexdigest() == SHA
 except Exception as e:
     ok = False
     msg = '%s: %s' % (type(e).__name__, e)
 check('success', ok, msg or ('%.1fs' % (time.time() - t0)))
 
-# ٢) خادم مغلق: لا استثناء خام، وينتهي بسرعة
+# ٢) خادم مغلق: بيرجع من آخر بايت ويكمل، ومفيش سقف محاولات —
+# فاللي بيوقفه هو الإلغاء بس
+flag2 = {'s': False}
+threading.Timer(6.0, lambda: flag2.update(s=True)).start()
 t0 = time.time()
 msg = ''
 try:
     download.download_retry('http://127.0.0.1:1/x.bin', os.path.join(TMP, 'no.bin'),
-                            size=10, sha256='0' * 64, timeout=3, stall=3, attempts=3)
-except download.Failed as e:
-    msg = str(e)
+                            size=10, sha256='0' * 64, stop=lambda: flag2['s'])
+except download.Stopped:
+    msg = 'stopped'
 except Exception as e:
     msg = 'RAW:%s: %s' % (type(e).__name__, e)
 el = time.time() - t0
-check('refused-bounded', msg and not msg.startswith('RAW'), (msg or 'no error')[:70])
-check('refused-fast', el < 60, '%.1fs' % el)
+check('refused-retries-until-cancel', msg == 'stopped', (msg or 'no error')[:70])
+check('refused-no-cap', el >= 5.0, '%.1fs (لسه بيحاول لحد الإلغاء)' % el)
 
-# ٣) اتصال بيتكلم وبعدين يسكت: يتوقف بدل ما يعلّق
+# ٣) اتصال بيسكت: مفيش مهلة صمت، بيفضل مستني لحد الإلغاء
+flag3 = {'s': False}
+threading.Timer(5.0, lambda: flag3.update(s=True)).start()
 t0 = time.time()
 msg = ''
 try:
-    download.download_retry(BASE + '/stall', os.path.join(TMP, 'st.bin'),
-                            size=len(PAY), sha256=SHA, timeout=4, stall=4, attempts=1)
-except download.Failed as e:
-    msg = str(e)
+    download.download(BASE + '/stall', os.path.join(TMP, 'st.bin'),
+                      size=len(PAY), sha256=SHA, stop=lambda: flag3['s'])
+except download.Stopped:
+    msg = 'stopped'
 except Exception as e:
     msg = 'RAW:%s: %s' % (type(e).__name__, e)
 el = time.time() - t0
-check('stall-bounded', msg and not msg.startswith('RAW') and ('توقف' in msg or 'انقطع' in msg), (msg or 'no error')[:70])
-check('stall-fast', el < 45, '%.1fs' % el)
+check('stall-waits-until-cancel', msg == 'stopped', (msg or 'no error')[:70])
+check('stall-no-timeout', el >= 4.0, '%.1fs' % el)
 
-# ٤) تنزيل بيقطّر بايت بايت: السقف الزمني بيقفله
+# ٤) تنزيل بيقطّر بايت بايت: بيكمل براحته، مفيش سقف زمني
+flag4 = {'s': False}
+threading.Timer(6.0, lambda: flag4.update(s=True)).start()
 t0 = time.time()
 msg = ''
 try:
-    download.download_retry(BASE + '/drip', os.path.join(TMP, 'dr.bin'),
-                            size=len(PAY), sha256=SHA, timeout=6, stall=6, cap=6, attempts=1)
-except download.Failed as e:
-    msg = str(e)
+    download.download(BASE + '/drip', os.path.join(TMP, 'dr.bin'),
+                      size=len(PAY), sha256=SHA, stop=lambda: flag4['s'])
+except download.Stopped:
+    msg = 'stopped'
 except Exception as e:
     msg = 'RAW:%s: %s' % (type(e).__name__, e)
 el = time.time() - t0
-check('drip-cap', 'تجاوز' in msg, (msg or 'no error')[:70])
-check('drip-fast', el < 45, '%.1fs' % el)
+check('drip-keeps-going', msg == 'stopped', (msg or 'no error')[:70])
+check('drip-no-cap', el >= 5.0, '%.1fs' % el)
 
 # ٥) إلغاء في النص: يتوقف ويحتفظ بالجزء، ثم يكمل من عنده
 dest = os.path.join(TMP, 'cn.bin')
@@ -164,7 +172,7 @@ threading.Timer(0.6, lambda: flag.update(s=True)).start()
 stopped = False
 try:
     download.download(BASE + '/slow', dest, size=len(PAY), sha256=SHA,
-                      stop=lambda: flag['s'], timeout=10, stall=10)
+                      stop=lambda: flag['s'])
 except download.Stopped:
     stopped = True
 except Exception as e:
@@ -175,7 +183,7 @@ check('cancel-stopped', stopped, 'part=%d' % psize)
 check('cancel-kept-part', psize > 0, str(psize))
 ok = False
 try:
-    download.download(BASE + '/slow', dest, size=len(PAY), sha256=SHA, timeout=10, stall=10)
+    download.download(BASE + '/slow', dest, size=len(PAY), sha256=SHA)
     ok = os.path.isfile(dest) and hashlib.sha256(open(dest, 'rb').read()).hexdigest() == SHA
 except Exception as e:
     print('resume raised %s: %s' % (type(e).__name__, e))

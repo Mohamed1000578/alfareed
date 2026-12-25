@@ -1,0 +1,64 @@
+name: netprobe
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggernetprobe.txt'
+permissions:
+  contents: read
+jobs:
+  np:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published 1.1.0 silently
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALFAREED_NO_BOT: "1"
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          $ip.WaitForExit()
+          "install exit: $($ip.ExitCode)"
+          Start-Sleep -Seconds 8
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 4
+      - name: Net probe and one launch with 1.2.2 code
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $data | Out-Null
+          Copy-Item inst\code.dat (Join-Path $root 'code.dat') -Force
+          Copy-Item inst\netprobe.py (Join-Path $root 'netprobe.py') -Force
+          "code sha: $((Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower().Substring(0,12))"
+          $env:GITHUB_ACTIONS = ''
+          $env:CI = ''
+          $env:ALFAREED_TEST_DEVICE = '1'
+          $py = Join-Path $root 'python\python.exe'
+          "===== netprobe (no app modules)"
+          & $py (Join-Path $root 'netprobe.py') *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\np1.txt"
+          "===== netprobe with app ssl context"
+          Push-Location $root
+          & $py -c "import sys; sys.path.insert(0, r'$root'); exec(open(r'$root\netprobe.py', encoding='utf-8').read())" *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\np2.txt"
+          Pop-Location
+          "===== app launch"
+          $p = Start-Process -FilePath $py -ArgumentList @((Join-Path $root 'alfareed.pyw')) -PassThru
+          Start-Sleep -Seconds 45
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
+          $log = Join-Path $data 'alfareed.log'
+          if (Test-Path $log) { Select-String -Path $log -Pattern 'تسجيل|تقرير الجهاز|جسر المطور|IPv4|العائلة' | ForEach-Object { $_.Line } }
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: np
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/np*.txt

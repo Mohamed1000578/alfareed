@@ -1,0 +1,157 @@
+name: pathdiag
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/triggerpath.txt'
+permissions:
+  contents: read
+jobs:
+  paths:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install published 1.1.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          if (-not $ip.WaitForExit(1800000)) { $ip.Kill(); throw 'install timeout' }
+          "install exit: $($ip.ExitCode)"
+          Start-Sleep -Seconds 8
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 5
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          Copy-Item inst\code12pub.dat (Join-Path $root 'code.dat') -Force
+          "code sha: $((Get-FileHash (Join-Path $root 'code.dat') -Algorithm SHA256).Hash.ToLower())"
+
+      - name: Copy the whole install to an Arabic path
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $ar = 'C:\مستخدم عربي\برامج\الفريد'
+          New-Item -ItemType Directory -Force -Path (Split-Path $ar) | Out-Null
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          robocopy $root $ar /E /NFL /NDL /NJH /NJS /R:1 /W:1 | Out-Null
+          $sw.Stop()
+          "copied in $([math]::Round($sw.Elapsed.TotalSeconds,1))s"
+          $n = (Get-ChildItem $ar -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
+          "files in arabic copy: $n"
+          if ($n -lt 5000) { throw 'copy looks incomplete' }
+          New-Item -ItemType Directory -Force -Path 'C:\مستخدم عربي\AppData\Local' | Out-Null
+          New-Item -ItemType Directory -Force -Path 'C:\مستخدم عربي\مؤقت' | Out-Null
+          "--- path lengths"
+          "python: $((Join-Path $ar 'python\python.exe').Length)"
+          "models: $((Join-Path $ar 'models\vocal_extraction').Length)"
+
+      - name: Variant A - Arabic install path, Arabic TEMP
+        shell: pwsh
+        run: |
+          $ar = 'C:\مستخدم عربي\برامج\الفريد'
+          $env:LOCALAPPDATA = 'C:\مستخدم عربي\AppData\Local'
+          $env:APPDATA = 'C:\مستخدم عربي\AppData\Roaming'
+          $env:TEMP = 'C:\مستخدم عربي\مؤقت'
+          $env:TMP = $env:TEMP
+          $env:ALF_ORDER = 'before'
+          $env:ALF_THEME = 'dark'
+          $mark = Get-Date
+          & (Join-Path $ar 'python\python.exe') (Join-Path $ar 'toolpick2.py') *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\A-run.txt"
+          "exit: $LASTEXITCODE"
+          Copy-Item "$env:TEMP\toolpick-before-dark.txt" "$env:RUNNER_TEMP\A-steps.txt" -Force -ErrorAction SilentlyContinue
+          "--- app log tail (arabic data dir)"
+          Get-Content 'C:\مستخدم عربي\AppData\Local\الفريد\alfareed.log' -Tail 30 -ErrorAction SilentlyContinue
+          "--- crash events"
+          $ev = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $mark } -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting|.NET Runtime|Application Hang' }
+          if (-not $ev) { 'none' } else { foreach ($e in $ev) { "== $($e.TimeCreated) | $($e.ProviderName) | id=$($e.Id)"; $e.Message } }
+
+      - name: Variant B - models folder missing
+        shell: pwsh
+        run: |
+          $ar = 'C:\مستخدم عربي\برامج\الفريد'
+          $env:LOCALAPPDATA = 'C:\مستخدم عربي\AppData\Local'
+          $env:APPDATA = 'C:\مستخدم عربي\AppData\Roaming'
+          $env:TEMP = 'C:\مستخدم عربي\مؤقت'
+          $env:TMP = $env:TEMP
+          $models = Join-Path $ar 'models'
+          if (Test-Path $models) { Rename-Item $models 'models-gone' -Force }
+          "models folder present: $(Test-Path $models)"
+          $env:ALF_ORDER = 'before'
+          $env:ALF_THEME = 'dark'
+          $mark = Get-Date
+          & (Join-Path $ar 'python\python.exe') (Join-Path $ar 'toolpick2.py') *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\B-run.txt"
+          "exit: $LASTEXITCODE"
+          Copy-Item "$env:TEMP\toolpick-before-dark.txt" "$env:RUNNER_TEMP\B-steps.txt" -Force -ErrorAction SilentlyContinue
+          "--- log lines about models"
+          Select-String -Path 'C:\مستخدم عربي\AppData\Local\الفريد\alfareed.log' -Pattern 'model|نموذج|المسار' -ErrorAction SilentlyContinue | Select-Object -Last 15 | ForEach-Object { $_.Line }
+          "--- crash events"
+          $ev = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $mark } -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting|.NET Runtime|Application Hang' }
+          if (-not $ev) { 'none' } else { foreach ($e in $ev) { "== $($e.TimeCreated) | $($e.ProviderName) | id=$($e.Id)"; $e.Message } }
+
+      - name: Variant C - models folder read only
+        shell: pwsh
+        run: |
+          $ar = 'C:\مستخدم عربي\برامج\الفريد'
+          if (Test-Path (Join-Path $ar 'models-gone')) { Rename-Item (Join-Path $ar 'models-gone') 'models' -Force }
+          $models = Join-Path $ar 'models'
+          icacls $models /deny "$($env:USERNAME):(W,AD)" | Out-Null
+          $env:LOCALAPPDATA = 'C:\مستخدم عربي\AppData\Local'
+          $env:APPDATA = 'C:\مستخدم عربي\AppData\Roaming'
+          $env:TEMP = 'C:\مستخدم عربي\مؤقت'
+          $env:TMP = $env:TEMP
+          $env:ALF_ORDER = 'before'
+          $env:ALF_THEME = 'dark'
+          $mark = Get-Date
+          & (Join-Path $ar 'python\python.exe') (Join-Path $ar 'toolpick2.py') *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\C-run.txt"
+          "exit: $LASTEXITCODE"
+          Copy-Item "$env:TEMP\toolpick-before-dark.txt" "$env:RUNNER_TEMP\C-steps.txt" -Force -ErrorAction SilentlyContinue
+          icacls $models /remove:d "$($env:USERNAME)" | Out-Null
+          "--- crash events"
+          $ev = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $mark } -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting|.NET Runtime|Application Hang' }
+          if (-not $ev) { 'none' } else { foreach ($e in $ev) { "== $($e.TimeCreated) | $($e.ProviderName) | id=$($e.Id)"; $e.Message } }
+
+      - name: Variant D - very long TEMP path
+        shell: pwsh
+        run: |
+          $ar = 'C:\مستخدم عربي\برامج\الفريد'
+          $deep = 'C:\مستخدم عربي\مؤقت'
+          for ($i = 0; $i -lt 14; $i++) { $deep = Join-Path $deep 'مجلد-طويل-اسم' }
+          "temp path length: $($deep.Length)"
+          New-Item -ItemType Directory -Force -Path $deep -ErrorAction SilentlyContinue | Out-Null
+          "temp path exists: $(Test-Path $deep)"
+          $env:LOCALAPPDATA = 'C:\مستخدم عربي\AppData\Local'
+          $env:APPDATA = 'C:\مستخدم عربي\AppData\Roaming'
+          $env:TEMP = $deep
+          $env:TMP = $deep
+          $env:ALF_ORDER = 'before'
+          $env:ALF_THEME = 'dark'
+          $mark = Get-Date
+          & (Join-Path $ar 'python\python.exe') (Join-Path $ar 'toolpick2.py') *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\D-run.txt"
+          "exit: $LASTEXITCODE"
+          Copy-Item (Join-Path $deep 'toolpick-before-dark.txt') "$env:RUNNER_TEMP\D-steps.txt" -Force -ErrorAction SilentlyContinue
+          "--- crash events"
+          $ev = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $mark } -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -match 'Application Error|Windows Error Reporting|.NET Runtime|Application Hang' }
+          if (-not $ev) { 'none' } else { foreach ($e in $ev) { "== $($e.TimeCreated) | $($e.ProviderName) | id=$($e.Id)"; $e.Message } }
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pathdiag
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/A-*.txt
+            ${{ runner.temp }}/B-*.txt
+            ${{ runner.temp }}/C-*.txt
+            ${{ runner.temp }}/D-*.txt

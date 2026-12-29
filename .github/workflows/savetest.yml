@@ -9,7 +9,7 @@ permissions:
 jobs:
   save:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Install published 1.2.3 silently
@@ -28,7 +28,7 @@ jobs:
           Start-Sleep -Seconds 8
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 4
-      - name: Run the real save routine into a custom folder
+      - name: Phase 1 - set the save folder, then exit
         shell: pwsh
         run: |
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
@@ -39,12 +39,32 @@ jobs:
           $env:GITHUB_ACTIONS = ''
           $env:CI = ''
           $env:ALFAREED_NO_BOT = '1'
+          $target = Join-Path $env:RUNNER_TEMP 'مجلد الحفظ'
+          "target=$target"
           $py = Join-Path $root 'python\python.exe'
           Push-Location $root
-          & $py (Join-Path $root 'savetest.py') *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\save.txt"
+          & $py (Join-Path $root 'savetest.py') set "$target" *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\save1.txt"
+          "phase1 exit: $LASTEXITCODE"
+          Pop-Location
+          "target=$target" | Out-File -FilePath "$env:RUNNER_TEMP\target.txt" -Encoding utf8
+      - name: Phase 2 - fresh process reads settings and saves
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $target = (Get-Content "$env:RUNNER_TEMP\target.txt" -Raw).Trim() -replace '^target=', ''
+          "target=$target"
+          $env:GITHUB_ACTIONS = ''
+          $env:CI = ''
+          $env:ALFAREED_NO_BOT = '1'
+          $py = Join-Path $root 'python\python.exe'
+          Push-Location $root
+          & $py (Join-Path $root 'savetest.py') read "$target" *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\save2.txt"
           $code = $LASTEXITCODE
           Pop-Location
-          "savetest exit: $code"
+          "phase2 exit: $code"
+          "--- listing target dir"
+          if (Test-Path $target) { Get-ChildItem $target | ForEach-Object { "$($_.Name) $($_.Length)" } } else { "TARGET MISSING" }
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
           if (Test-Path (Join-Path $data 'alfareed.log')) {
             Select-String -Path (Join-Path $data 'alfareed.log') -Pattern 'حفظ|مجلد الحفظ' | ForEach-Object { $_.Line }
           }
@@ -55,4 +75,6 @@ jobs:
         with:
           name: save
           if-no-files-found: ignore
-          path: ${{ runner.temp }}/save.txt
+          path: |
+            ${{ runner.temp }}/save1.txt
+            ${{ runner.temp }}/save2.txt

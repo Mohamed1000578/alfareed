@@ -6,6 +6,7 @@
 import os
 import sys
 import tempfile
+import types
 
 os.environ['ALFAREED_NO_BOT'] = '1'
 os.environ['ALFAREED_TEST_DEVICE'] = '1'
@@ -84,6 +85,9 @@ def main():
         items.append((p, w))
 
     stub = _Stub(save_dir)
+    stub._save_dir_now = types.MethodType(ui.MainFrame._save_dir_now, stub)
+    stub.save_dir = types.MethodType(ui.MainFrame.save_dir, stub)
+    stub.show_save_dir = types.MethodType(ui.MainFrame.show_save_dir, stub)
     ui.MainFrame._save_items(stub, items, 'اختبار الحفظ', ask=False, keep_ui=True)
 
     print('--- files in save dir:')

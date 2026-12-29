@@ -84,7 +84,7 @@ def main():
         items.append((p, w))
 
     stub = _Stub(save_dir)
-    ui.Frame._save_items(stub, items, 'اختبار الحفظ', ask=False, keep_ui=True)
+    ui.MainFrame._save_items(stub, items, 'اختبار الحفظ', ask=False, keep_ui=True)
 
     print('--- files in save dir:')
     got = sorted(os.listdir(save_dir))

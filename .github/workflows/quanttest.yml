@@ -1,0 +1,97 @@
+name: quanttest
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-quant.txt'
+permissions:
+  contents: read
+jobs:
+  quant:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install published app
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          if (-not $ip.WaitForExit(1800000)) { $ip.Kill(); throw 'install timeout' }
+          Start-Sleep -Seconds 5
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $root | Out-File -FilePath "$env:RUNNER_TEMP\root.txt" -Encoding utf8
+          Copy-Item inst\code.dat (Join-Path $root 'code.dat') -Force
+          "root: $root"
+
+      - name: Engine and reference model
+        shell: pwsh
+        run: |
+          $root = (Get-Content "$env:RUNNER_TEMP\root.txt" -Raw).Trim()
+          $zip = "$env:RUNNER_TEMP\llama.zip"
+          curl.exe -sSL -o $zip "https://github.com/ggml-org/llama.cpp/releases/download/b13842/llama-b13842-bin-win-cpu-x64.zip"
+          $ocr = Join-Path $root 'bin\ocr'
+          New-Item -ItemType Directory -Force -Path $ocr | Out-Null
+          & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "*.dll" | Select-Object -Last 1
+          & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "llama-server.exe" "llama-quantize.exe" | Select-Object -Last 1
+          $md = Join-Path $root 'ocr-models'
+          New-Item -ItemType Directory -Force -Path $md | Out-Null
+          $base = 'https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF/resolve/65f1372ac46f891145b453606af0659fd87e5913/'
+          curl.exe -sSL -o (Join-Path $md 'nuqta-Q8_0.gguf') ($base + 'nuqta-ocr-0.8b-Q8_0.gguf')
+          curl.exe -sSL -o (Join-Path $md 'nuqta-mmproj.gguf') ($base + 'nuqta-ocr-0.8b-mmproj-f16.gguf')
+          curl.exe -sSL -o (Join-Path $md 'nuqta-Q4_K_M.gguf') ($base + 'nuqta-ocr-0.8b-Q4_K_M.gguf')
+          Get-ChildItem $md | ForEach-Object { "model: $($_.Name) $($_.Length)" }
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\wheels" | Out-Null
+          python -m pip download pypdfium2 Pillow --only-binary=:all: --platform win_amd64 --python-version 3.11 --no-deps -d "$env:RUNNER_TEMP\wheels" | Select-Object -Last 2
+          foreach ($w in (Get-ChildItem "$env:RUNNER_TEMP\wheels\*.whl")) {
+            Copy-Item $w.FullName "$env:RUNNER_TEMP\w.zip" -Force
+            Expand-Archive -Path "$env:RUNNER_TEMP\w.zip" -DestinationPath (Join-Path $root 'python\Lib\site-packages') -Force
+          }
+          Copy-Item inst\quanttest.py (Join-Path $root 'quanttest.py') -Force
+          Copy-Item inst\ocr_sample.pdf (Join-Path $root 'ocr_sample.pdf') -Force
+
+      - name: Quantize lower levels from Q8
+        shell: pwsh
+        run: |
+          $root = (Get-Content "$env:RUNNER_TEMP\root.txt" -Raw).Trim()
+          $q = Join-Path $root 'bin\ocr\llama-quantize.exe'
+          $md = Join-Path $root 'ocr-models'
+          $src = Join-Path $md 'nuqta-Q8_0.gguf'
+          foreach ($t in @('Q6_K','Q5_K_M','IQ4_XS','Q3_K_M')) {
+            $out = Join-Path $md ("nuqta-$t.gguf")
+            if (Test-Path $out) { Remove-Item $out -Force }
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            & $q $src $out $t *>&1 | Select-Object -Last 3
+            $sw.Stop()
+            if (-not (Test-Path $out)) { "QUANTIZE FAILED: $t"; continue }
+            "quantized $t -> $((Get-Item $out).Length) bytes in $([math]::Round($sw.Elapsed.TotalSeconds,1))s"
+          }
+          Get-ChildItem $md | Sort-Object Name | ForEach-Object { "file: $($_.Name) $($_.Length)" }
+
+      - name: Compare quants
+        shell: pwsh
+        run: |
+          $root = (Get-Content "$env:RUNNER_TEMP\root.txt" -Raw).Trim()
+          $env:ALF_ROOT = $root
+          & (Join-Path $root 'python\python.exe') (Join-Path $root 'quanttest.py') *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\quant.txt"
+          "quant exit: $LASTEXITCODE"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quantlog
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/quant.txt
+            ${{ runner.temp }}/root.txt

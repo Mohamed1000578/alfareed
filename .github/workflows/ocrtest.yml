@@ -56,12 +56,13 @@ jobs:
           Get-ChildItem $md | ForEach-Object { "model: $($_.Name) $($_.Length)" }
           # pypdfium2: فكّ عجلة الويندوز في مكتبات بايثون المرفقة
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\wheels" | Out-Null
-          python -m pip download pypdfium2 --only-binary=:all: --platform win_amd64 --python-version 3.11 --no-deps -d "$env:RUNNER_TEMP\wheels" | Select-Object -Last 3
-          $whl = (Get-ChildItem "$env:RUNNER_TEMP\wheels\*.whl" | Select-Object -First 1).FullName
-          "wheel: $whl"
-          Copy-Item $whl "$env:RUNNER_TEMP\pdfium.zip" -Force
+          python -m pip download pypdfium2 Pillow --only-binary=:all: --platform win_amd64 --python-version 3.11 --no-deps -d "$env:RUNNER_TEMP\wheels" | Select-Object -Last 3
           $sp = Join-Path $root 'python\Lib\site-packages'
-          Expand-Archive -Path "$env:RUNNER_TEMP\pdfium.zip" -DestinationPath $sp -Force
+          foreach ($w in (Get-ChildItem "$env:RUNNER_TEMP\wheels\*.whl")) {
+            "wheel: $($w.Name)"
+            Copy-Item $w.FullName "$env:RUNNER_TEMP\w.zip" -Force
+            Expand-Archive -Path "$env:RUNNER_TEMP\w.zip" -DestinationPath $sp -Force
+          }
           Copy-Item inst\ocrtest.py (Join-Path $root 'ocrtest.py') -Force
           Copy-Item inst\ocr_sample.pdf (Join-Path $root 'ocr_sample.pdf') -Force
           "prepared"

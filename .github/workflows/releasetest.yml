@@ -45,10 +45,12 @@ jobs:
           "ocr files: $((Get-ChildItem $ocr | Measure-Object).Count) | bytes: $((Get-ChildItem $ocr | Measure-Object Length -Sum).Sum)"
           # pypdfium2: رسم صفحات PDF
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\wheels" | Out-Null
-          python -m pip download pypdfium2 --only-binary=:all: --platform win_amd64 --python-version 3.11 --no-deps -d "$env:RUNNER_TEMP\wheels" | Select-Object -Last 2
-          $whl = (Get-ChildItem "$env:RUNNER_TEMP\wheels\*.whl" | Select-Object -First 1).FullName
-          Copy-Item $whl "$env:RUNNER_TEMP\pdfium.zip" -Force
-          Expand-Archive -Path "$env:RUNNER_TEMP\pdfium.zip" -DestinationPath (Join-Path $p 'python\Lib\site-packages') -Force
+          python -m pip download pypdfium2 Pillow --only-binary=:all: --platform win_amd64 --python-version 3.11 --no-deps -d "$env:RUNNER_TEMP\wheels" | Select-Object -Last 2
+          foreach ($w in (Get-ChildItem "$env:RUNNER_TEMP\wheels\*.whl")) {
+            "wheel: $($w.Name)"
+            Copy-Item $w.FullName "$env:RUNNER_TEMP\w.zip" -Force
+            Expand-Archive -Path "$env:RUNNER_TEMP\w.zip" -DestinationPath (Join-Path $p 'python\Lib\site-packages') -Force
+          }
           "pdfium: $((Get-ChildItem (Join-Path $p 'python\Lib\site-packages\pypdfium2*') -Recurse | Measure-Object Length -Sum).Sum) bytes"
 
       - name: Install NSIS

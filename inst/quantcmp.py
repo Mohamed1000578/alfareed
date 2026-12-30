@@ -145,6 +145,13 @@ for q in QUANTS:
         print('SKIP', q)
         continue
     size = os.path.getsize(model)
+    import hashlib
+    h = hashlib.sha256()
+    with open(model, 'rb') as fh:
+        for chunk in iter(lambda: fh.read(4 * 1024 * 1024), b''):
+            h.update(chunk)
+    sha = h.hexdigest()
+    print('FILE %s bytes=%d sha256=%s' % (os.path.basename(model), size, sha))
     proc, url = start_server(model)
     try:
         parts = []
@@ -161,7 +168,8 @@ for q in QUANTS:
     body = '\n'.join(parts)
     texts[q] = body
     per_page = secs / max(1, len(pages))
-    rows.append({'quant': q, 'mb': round(size / 1048576.0, 1), 'seconds': round(secs, 1),
+    rows.append({'quant': q, 'mb': round(size / 1048576.0, 1), 'bytes': size,
+                 'sha256': sha, 'seconds': round(secs, 1),
                  'per_page': round(per_page, 1), 'chars': len(body)})
     print('DONE %s %.1f MB %.1fs (%.1fs/page) %d chars' % (q, size / 1048576.0, secs, per_page, len(body)))
 

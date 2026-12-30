@@ -1,0 +1,143 @@
+name: release-test
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-test.txt'
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download published 1.1.0 installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $sz = (Get-Item "$env:RUNNER_TEMP\old.exe").Length
+          "downloaded: $sz"
+          if ($sz -lt 600000000) { throw "download looks wrong: $sz bytes" }
+
+      - name: Extract payload, swap code, add OCR engine
+        shell: pwsh
+        run: |
+          $p = "$env:RUNNER_TEMP\payload"
+          & "C:\Program Files\7-Zip\7z.exe" x "$env:RUNNER_TEMP\old.exe" "-o$p" -y | Select-Object -Last 1
+          Copy-Item inst\code.dat "$p\code.dat" -Force
+          Copy-Item inst\alfareed.pyw "$p\alfareed.pyw" -Force
+          "code.dat sha256: $((Get-FileHash "$p\code.dat" -Algorithm SHA256).Hash.ToLower())"
+          # محرك تحويل الكتب: llama.cpp لويندوز CPU (كل الـDLLs مع الخادم)
+          $zip = "$env:RUNNER_TEMP\llama.zip"
+          curl.exe -sSL -o $zip "https://github.com/ggml-org/llama.cpp/releases/download/b13842/llama-b13842-bin-win-cpu-x64.zip"
+          $ocr = Join-Path $p 'bin\ocr'
+          New-Item -ItemType Directory -Force -Path $ocr | Out-Null
+          & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "*.dll" | Select-Object -Last 1
+          & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "llama-server.exe" "llama-mtmd-cli.exe" | Select-Object -Last 1
+          "ocr files: $((Get-ChildItem $ocr | Measure-Object).Count) | bytes: $((Get-ChildItem $ocr | Measure-Object Length -Sum).Sum)"
+          # pypdfium2: رسم صفحات PDF
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\wheels" | Out-Null
+          python -m pip download pypdfium2 --only-binary=:all: --platform win_amd64 --python-version 3.11 --no-deps -d "$env:RUNNER_TEMP\wheels" | Select-Object -Last 2
+          $whl = (Get-ChildItem "$env:RUNNER_TEMP\wheels\*.whl" | Select-Object -First 1).FullName
+          Copy-Item $whl "$env:RUNNER_TEMP\pdfium.zip" -Force
+          Expand-Archive -Path "$env:RUNNER_TEMP\pdfium.zip" -DestinationPath (Join-Path $p 'python\Lib\site-packages') -Force
+          "pdfium: $((Get-ChildItem (Join-Path $p 'python\Lib\site-packages\pypdfium2*') -Recurse | Measure-Object Length -Sum).Sum) bytes"
+
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress | Select-Object -Last 2
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /VERSION
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $nsi = Get-Content inst\build.nsi -Raw -Encoding UTF8
+          $nsi = $nsi.Replace('__SRC__', "$env:RUNNER_TEMP\payload")
+          $nsi = $nsi.Replace('__OUT__', "$env:RUNNER_TEMP\alfareed-setup.exe")
+          $nsi = $nsi.Replace('__LIST__', "$PWD\inst\inst-list.txt")
+          [System.IO.File]::WriteAllText("$env:RUNNER_TEMP\build.nsi", $nsi, (New-Object System.Text.UTF8Encoding($true)))
+          & "C:\Program Files (x86)\NSIS\makensis.exe" "$env:RUNNER_TEMP\build.nsi"
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed: $LASTEXITCODE" }
+          $f = Get-Item "$env:RUNNER_TEMP\alfareed-setup.exe"
+          "built bytes: $($f.Length)"
+          "sha256: $((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())"
+
+      - name: Silent install and launch check
+        shell: pwsh
+        run: |
+          $exe = "$env:RUNNER_TEMP\alfareed-setup.exe"
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          $ip = Start-Process -FilePath $exe -ArgumentList "/S" -PassThru
+          if (-not $ip.WaitForExit(1800000)) { $ip.Kill(); throw 'installer did not finish' }
+          $sw.Stop()
+          "installer exit: $($ip.ExitCode) | seconds: $([math]::Round($sw.Elapsed.TotalSeconds,1))"
+          Start-Sleep -Seconds 3
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          if (-not (Test-Path (Join-Path $root 'python\pythonw.exe'))) { throw 'install did not produce the app' }
+          "ocr dir: $((Get-ChildItem (Join-Path $root 'bin\ocr') | Measure-Object).Count) files"
+          "pdfium: $(Test-Path (Join-Path $root 'python\Lib\site-packages\pypdfium2'))"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 5
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          Remove-Item (Join-Path $data 'boot-open.flag') -Force -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
+          Start-Sleep -Seconds 35
+          $log = Join-Path $data 'alfareed.log'
+          "--- log tail"
+          Get-Content $log -Tail 12
+          $ver = Select-String -Path $log -Pattern 'بدء التشغيل' | Select-Object -Last 1
+          "--- boot line: $ver"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: testsetup
+          path: |
+            ${{ runner.temp }}/alfareed-setup.exe
+            inst/code.zip
+
+      - name: Create test release and upload
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $tag = 'v1.2.4-test1'
+          $body = @{ tag_name = $tag; name = 'الفريد 1.2.4 تجريبية'; draft = $false; prerelease = $true;
+                     body = 'نسخة تجريبية: أداة تحويل الكتب المصوّرة إلى نص، وحفظ مجلد الحفظ فور اختياره، وصيغة تقرير الجهاز الجديدة.' } | ConvertTo-Json
+          $rel = $null
+          try {
+            $all = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases?per_page=100"
+            $mine = @($all | Where-Object { $_.tag_name -eq $tag })
+            if ($mine.Count -gt 0) { $rel = $mine | Sort-Object id -Descending | Select-Object -First 1 }
+          } catch { $rel = $null }
+          if (-not $rel) {
+            $rel = Invoke-RestMethod -Method Post -Headers $h -ContentType 'application/json' -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases" -Body $body
+          }
+          "release id: $($rel.id) prerelease: $($rel.prerelease)"
+          $exe = Get-Item "$env:RUNNER_TEMP\alfareed-setup.exe"
+          $zip = Get-Item "inst\code.zip"
+          $exeHash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
+          $zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
+          foreach ($pair in @(@{ n = 'alfareed-setup.exe'; f = $exe }, @{ n = 'alfareed-code-1.2.4.zip'; f = $zip })) {
+            $old = $rel.assets | Where-Object { $_.name -eq $pair.n } | Select-Object -First 1
+            if ($old) { Invoke-RestMethod -Method Delete -Headers $h -Uri $old.url }
+            $up = "https://uploads.github.com/repos/$env:GITHUB_REPOSITORY/releases/$($rel.id)/assets?name=$($pair.n)"
+            curl.exe -sS -X POST -H "Authorization: Bearer $env:GH_TOKEN" -H "Content-Type: application/octet-stream" --data-binary "@$($pair.f.FullName)" $up | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "upload failed for $($pair.n)" }
+            "uploaded $($pair.n) $($pair.f.Length)"
+          }
+          "installer sha256: $exeHash"
+          "code sha256: $zipHash"
+          "installer bytes: $($exe.Length)"
+          "code bytes: $($zip.Length)"

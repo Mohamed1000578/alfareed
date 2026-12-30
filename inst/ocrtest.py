@@ -15,6 +15,12 @@ OUT = os.environ.get('OCR_OUT') or os.path.join(ROOT, 'ocr-out')
 
 sys.path.insert(0, ROOT)
 
+# البرنامج بيحمّل وحداته من كتلة الكود المشفّرة، فبنركّب نفس المستورد هنا
+_src = open(os.path.join(ROOT, 'alfareed.pyw'), encoding='utf-8').read()
+exec(_src.split('def main(')[0])
+_load_blobs()
+_install()
+
 from alf import bookocr, models  # noqa: E402
 
 models.ocr_ready = lambda: True

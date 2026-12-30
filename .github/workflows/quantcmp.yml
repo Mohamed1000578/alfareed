@@ -1,0 +1,49 @@
+name: quantcmp
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-quantcmp.txt'
+permissions:
+  contents: read
+jobs:
+  cmp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install python deps
+        run: pip install pypdfium2 pillow
+      - name: Engine and models
+        run: |
+          set -e
+          mkdir -p /tmp/llama /tmp/models /tmp/out
+          curl -sSL -o /tmp/llama.tar.gz "https://github.com/ggml-org/llama.cpp/releases/download/b13842/llama-b13842-bin-ubuntu-x64.tar.gz"
+          tar xzf /tmp/llama.tar.gz -C /tmp/llama --strip-components=1
+          ls /tmp/llama | head
+          B='https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF/resolve/65f1372ac46f891145b453606af0659fd87e5913/'
+          curl -sSL -o /tmp/models/nuqta-Q8_0.gguf "${B}nuqta-ocr-0.8b-Q8_0.gguf"
+          curl -sSL -o /tmp/models/nuqta-Q4_K_M.gguf "${B}nuqta-ocr-0.8b-Q4_K_M.gguf"
+          curl -sSL -o /tmp/models/mmproj.gguf "${B}nuqta-ocr-0.8b-mmproj-f16.gguf"
+          ls -l /tmp/models
+      - name: Quantize
+        run: |
+          set -e
+          for t in Q6_K Q5_K_M IQ4_XS Q3_K_M; do
+            if [ -f "/tmp/models/nuqta-$t.gguf" ]; then continue; fi
+            echo "== $t"
+            /tmp/llama/llama-quantize /tmp/models/nuqta-Q8_0.gguf "/tmp/models/nuqta-$t.gguf" $t 2>&1 | tail -4 || echo "QUANTIZE FAILED $t"
+          done
+          ls -l /tmp/models
+      - name: Compare
+        run: python inst/quantcmp.py 2>&1 | tee /tmp/out/quant.txt
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quantcmp
+          if-no-files-found: ignore
+          path: /tmp/out/

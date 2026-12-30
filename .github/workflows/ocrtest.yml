@@ -1,0 +1,88 @@
+name: ocrtest
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-ocrtest.txt'
+permissions:
+  contents: read
+jobs:
+  ocr:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install published app
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          if (-not $ip.WaitForExit(1800000)) { $ip.Kill(); throw 'install timeout' }
+          "install exit: $($ip.ExitCode)"
+          Start-Sleep -Seconds 5
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 3
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          if (-not (Test-Path (Join-Path $root 'python\python.exe'))) { throw 'no app after install' }
+          $root | Out-File -FilePath "$env:RUNNER_TEMP\root.txt" -Encoding utf8
+          "root: $root"
+
+      - name: Prepare code, engine and models
+        shell: pwsh
+        run: |
+          $root = (Get-Content "$env:RUNNER_TEMP\root.txt" -Raw).Trim()
+          Copy-Item inst\code.dat (Join-Path $root 'code.dat') -Force
+          # محرك llama.cpp لويندوز CPU: كل الـDLLs مع llama-server و llama-mtmd-cli
+          $zip = "$env:RUNNER_TEMP\llama.zip"
+          curl.exe -sSL -o $zip "https://github.com/ggml-org/llama.cpp/releases/download/b13842/llama-b13842-bin-win-cpu-x64.zip"
+          $ocr = Join-Path $root 'bin\ocr'
+          New-Item -ItemType Directory -Force -Path $ocr | Out-Null
+          & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "*.dll" | Select-Object -Last 1
+          & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "llama-server.exe" "llama-mtmd-cli.exe" | Select-Object -Last 1
+          (Get-ChildItem $ocr | Measure-Object).Count | ForEach-Object { "ocr files: $_" }
+          # ملفات الموديل
+          $md = Join-Path $root 'ocr-models'
+          New-Item -ItemType Directory -Force -Path $md | Out-Null
+          $base = 'https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF/resolve/65f1372ac46f891145b453606af0659fd87e5913/'
+          curl.exe -sSL -o (Join-Path $md 'nuqta-ocr-0.8b-Q4_K_M.gguf') ($base + 'nuqta-ocr-0.8b-Q4_K_M.gguf')
+          curl.exe -sSL -o (Join-Path $md 'nuqta-ocr-0.8b-mmproj-f16.gguf') ($base + 'nuqta-ocr-0.8b-mmproj-f16.gguf')
+          Get-ChildItem $md | ForEach-Object { "model: $($_.Name) $($_.Length)" }
+          # pypdfium2: فكّ عجلة الويندوز في مكتبات بايثون المرفقة
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\wheels" | Out-Null
+          python -m pip download pypdfium2 --only-binary=:all: --platform win_amd64 --python-version 3.11 --no-deps -d "$env:RUNNER_TEMP\wheels" | Select-Object -Last 3
+          $whl = (Get-ChildItem "$env:RUNNER_TEMP\wheels\*.whl" | Select-Object -First 1).FullName
+          "wheel: $whl"
+          Copy-Item $whl "$env:RUNNER_TEMP\pdfium.zip" -Force
+          $sp = Join-Path $root 'python\Lib\site-packages'
+          Expand-Archive -Path "$env:RUNNER_TEMP\pdfium.zip" -DestinationPath $sp -Force
+          Copy-Item inst\ocrtest.py (Join-Path $root 'ocrtest.py') -Force
+          Copy-Item inst\ocr_sample.pdf (Join-Path $root 'ocr_sample.pdf') -Force
+          "prepared"
+
+      - name: Run OCR test
+        shell: pwsh
+        run: |
+          $root = (Get-Content "$env:RUNNER_TEMP\root.txt" -Raw).Trim()
+          $env:ALF_ROOT = $root
+          $env:ALFAREED_TEST_DEVICE = '1'
+          & (Join-Path $root 'python\python.exe') (Join-Path $root 'ocrtest.py') *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\ocr.txt"
+          $code = $LASTEXITCODE
+          "ocr exit: $code"
+          if ($code -ne 0) { throw "OCR test failed: $code" }
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocrlog
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/ocr.txt
+            ${{ runner.temp }}/root.txt

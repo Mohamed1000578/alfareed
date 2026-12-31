@@ -8,6 +8,12 @@ import os
 import sys
 import time
 
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+
 ROOT = os.environ.get('ALF_ROOT') or (sys.argv[1] if len(sys.argv) > 1 else '')
 PDF = os.environ.get('OCR_PDF') or os.path.join(ROOT, 'ocr_sample.pdf')
 OCR_DIR = os.environ.get('OCR_DIR') or os.path.join(ROOT, 'ocr-models')

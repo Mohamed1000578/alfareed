@@ -66,6 +66,15 @@ jobs:
           $incFiles = 0
           foreach ($d in $incDirs) { $incFiles += @(Get-ChildItem $d.FullName -Recurse -File).Count; Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
           "non-runtime files removed: $deadCount | bytes: $deadBytes | include dirs: $(@($incDirs).Count) | include files: $incFiles"
+          # تجميع حزم بايثون النقية في أرشيفات: عدد ملفات أقل بنفس الوظائف
+          $py = Join-Path $p 'python\python.exe'
+          & $py inst\pack.py $p "$env:RUNNER_TEMP\packed.txt" | Select-Object -Last 45
+          $names = @(Get-Content "$env:RUNNER_TEMP\packed.txt" -ErrorAction SilentlyContinue | Where-Object { $_ })
+          "packed packages: $($names.Count)"
+          if ($names.Count -gt 0) {
+            & $py inst\packcheck.py @names
+            if ($LASTEXITCODE -ne 0) { throw 'a packed package failed to import' }
+          }
           # أدوات مجلد bin بأسماء مبهمة
           Move-Item (Join-Path $p 'bin\ffmpeg.exe') (Join-Path $p 'bin\8d41c0b6e29f7a53d1c86b04f9a2e715.exe') -Force
           Move-Item (Join-Path $p 'bin\yt-dlp.exe') (Join-Path $p 'bin\c57e2a90b13d8f46e0a4c9b7d2165f83.exe') -Force

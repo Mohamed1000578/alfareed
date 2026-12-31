@@ -1,0 +1,75 @@
+name: packbench
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-packbench.txt'
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      ALFAREED_NO_BOT: "1"
+      ALFAREED_TEST_DEVICE: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install once to get the payload
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.2.4-test1/alfareed-setup.exe"
+          curl.exe -sSL -o "$env:RUNNER_TEMP\setup.exe" $url
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S", "/D=C:\pb-src" -PassThru
+          if (-not $p.WaitForExit(1800000)) { $p.Kill(); throw 'install timeout' }
+          $sw.Stop()
+          "baseline NSIS install: $([math]::Round($sw.Elapsed.TotalSeconds,1)) s"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          "files: $((Get-ChildItem 'C:\pb-src' -Recurse -File -Force | Measure-Object).Count)"
+      - name: Codecs available
+        shell: pwsh
+        run: |
+          & "C:\Program Files\7-Zip\7z.exe" i | Select-String -Pattern "Codecs|LZMA|ZSTD|zstd|BZip2|Deflate|LZ4" | Select-Object -First 30
+      - name: Pack with LZMA2 and time extraction
+        shell: pwsh
+        run: |
+          Remove-Item "$env:RUNNER_TEMP\a.7z" -Force -ErrorAction SilentlyContinue
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          & "C:\Program Files\7-Zip\7z.exe" a -t7z -m0=lzma2 -mx=9 -mmt=4 "$env:RUNNER_TEMP\a.7z" "C:\pb-src\*" | Select-Object -Last 3
+          $sw.Stop()
+          "lzma2 pack: $([math]::Round($sw.Elapsed.TotalSeconds,1)) s | bytes: $((Get-Item "$env:RUNNER_TEMP\a.7z").Length)"
+          Remove-Item 'C:\pb-lzma' -Recurse -Force -ErrorAction SilentlyContinue
+          $sw2 = [Diagnostics.Stopwatch]::StartNew()
+          & "C:\Program Files\7-Zip\7z.exe" x "$env:RUNNER_TEMP\a.7z" "-oC:\pb-lzma" -y | Select-Object -Last 2
+          $sw2.Stop()
+          "lzma2 extract: $([math]::Round($sw2.Elapsed.TotalSeconds,1)) s | files: $((Get-ChildItem 'C:\pb-lzma' -Recurse -File -Force | Measure-Object).Count)"
+      - name: Pack with zstd if supported
+        shell: pwsh
+        run: |
+          Remove-Item "$env:RUNNER_TEMP\z.7z" -Force -ErrorAction SilentlyContinue
+          & "C:\Program Files\7-Zip\7z.exe" a -t7z -m0=zstd -mx=19 -mmt=4 "$env:RUNNER_TEMP\z.7z" "C:\pb-src\*" 2>&1 | Select-Object -Last 3
+          if (Test-Path "$env:RUNNER_TEMP\z.7z") {
+            "zstd19 bytes: $((Get-Item "$env:RUNNER_TEMP\z.7z").Length)"
+            Remove-Item 'C:\pb-zstd' -Recurse -Force -ErrorAction SilentlyContinue
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            & "C:\Program Files\7-Zip\7z.exe" x "$env:RUNNER_TEMP\z.7z" "-oC:\pb-zstd" -y | Select-Object -Last 2
+            $sw.Stop()
+            "zstd19 extract: $([math]::Round($sw.Elapsed.TotalSeconds,1)) s | files: $((Get-ChildItem 'C:\pb-zstd' -Recurse -File -Force | Measure-Object).Count)"
+          } else { "zstd not supported by this 7-Zip" }
+      - name: Time extraction of the same tree from a single big zip (deflate)
+        shell: pwsh
+        run: |
+          Remove-Item "$env:RUNNER_TEMP\p.zip" -Force -ErrorAction SilentlyContinue
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          Compress-Archive -Path 'C:\pb-src\*' -DestinationPath "$env:RUNNER_TEMP\p.zip" -CompressionLevel Fastest
+          $sw.Stop()
+          "zip deflate pack: $([math]::Round($sw.Elapsed.TotalSeconds,1)) s | bytes: $((Get-Item "$env:RUNNER_TEMP\p.zip").Length)"
+          Remove-Item 'C:\pb-zip' -Recurse -Force -ErrorAction SilentlyContinue
+          $sw2 = [Diagnostics.Stopwatch]::StartNew()
+          Expand-Archive -Path "$env:RUNNER_TEMP\p.zip" -DestinationPath 'C:\pb-zip' -Force
+          $sw2.Stop()
+          "zip deflate extract: $([math]::Round($sw2.Elapsed.TotalSeconds,1)) s | files: $((Get-ChildItem 'C:\pb-zip' -Recurse -File -Force | Measure-Object).Count)"

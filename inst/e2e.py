@@ -153,6 +153,7 @@ def case(confirm, job):
     settings.set('confirmClose', '1' if confirm else '0')
     frame2._quit_requested = False
     frame2._closing = False
+    frame2._quitting = False
     started = False
     if job:
         frame2.start_job(alftools.get('fast'), WAV, os.path.join(TMP, 'o%d%d' % (confirm, job)))
@@ -167,6 +168,7 @@ def case(confirm, job):
     q, m = len(quit_asks), len(md_calls)
     frame2._quit_requested = False
     frame2._closing = False
+    frame2._quitting = False
     if started:
         try:
             frame2.job.stop()

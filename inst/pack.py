@@ -39,7 +39,7 @@ for name in sorted(os.listdir(SP)):
     if name in NO_PACK:
         skipped.append((name, 'reads own data files'))
         continue
-    if exts - {'.py', '.pyc', '.txt', '.md'}:
+    if exts - {'.py', '.pyc', '.txt', '.md', '.typed'}:
         skipped.append((name, 'has ' + ','.join(sorted(exts - {'.py', '.pyc'}))[:40]))
         continue
     if not exts:

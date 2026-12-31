@@ -70,7 +70,8 @@ jobs:
           "non-runtime files removed: $deadCount | bytes: $deadBytes | include dirs: $(@($incDirs).Count) | include files: $incFiles"
           # تقليم أجزاء torch اللي مش بتشتغل في برنامج الفصل: بناء النماذج
           # والتدريب والتوزيع والتصدير. بوابة الاستيراد بعدها بتمنع أي كسر.
-          $trim = @('_inductor','_dynamo','distributed','ao','testing','onnx','_export')
+          # distributed مش بيتشال: functorch بيعتمد عليه وبيقع الاستيراد
+          $trim = @('_inductor','_dynamo','ao','testing','onnx','_export')
           $trimCount = 0
           foreach ($t in $trim) {
             $tp = Join-Path $p "python\Lib\site-packages\torch\$t"

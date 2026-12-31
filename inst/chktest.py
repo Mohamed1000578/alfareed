@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""فحص فعلي لكل تشيك بوكس في إعدادات الفريد: مسافة، حفظ، إعادة فتح، وأثر."""
+"""فحص فعلي لكل تشيك بوكس في إعدادات الفريد: مسافة حقيقية، حفظ، إعادة فتح، أثر."""
+import ctypes
 import json
 import os
 import sys
@@ -26,7 +27,7 @@ import wx  # noqa: E402
 from alf import settings, tools as alftools, ui, win  # noqa: E402
 
 TMP = tempfile.mkdtemp(prefix='chk-')
-SAVE_DIR = os.path.join(TMP, 'حفظ')
+SAVE_DIR = os.path.join(TMP, 'save')
 os.makedirs(SAVE_DIR, exist_ok=True)
 WAV = os.path.join(TMP, 't.wav')
 n = 44100 * 3
@@ -36,37 +37,36 @@ with wave.open(WAV, 'wb') as w:
     w.setnchannels(2)
     w.setsampwidth(2)
     w.setframerate(44100)
-    w.writeframes((np.repeat((sig * 32767).astype('<i2')[:, None], 2, axis=1)).tobytes())
+    w.writeframes(np.repeat((sig * 32767).astype('<i2')[:, None], 2, axis=1).tobytes())
 
 app = wx.App(False)
 frame = ui.MainFrame()
 frame.Show(True)
 frame.Raise()
 frame._save_dir = SAVE_DIR
-for _ in range(5):
+for _ in range(6):
     wx.Yield()
     time.sleep(0.1)
 
-BOXES = [
-    ('chkAwake', 'keepAwake'),
-    ('chkClose', 'confirmClose'),
-    ('chkStartup', 'startWithWindows'),
-    ('chkTray', 'runInBackground'),
-    ('chkUpdNotify', 'updNotify'),
-    ('chkUpdAuto', 'updAutoCheck'),
-    ('chkDay', 'theme'),
-]
+u32 = ctypes.windll.user32
+WM_KEYDOWN, WM_KEYUP, VK_SPACE = 0x0100, 0x0101, 0x20
 
-def key_space(w):
+BOXES = [('chkAwake', 'keepAwake'), ('chkClose', 'confirmClose'),
+         ('chkStartup', 'startWithWindows'), ('chkTray', 'runInBackground'),
+         ('chkUpdNotify', 'updNotify'), ('chkUpdAuto', 'updAutoCheck'),
+         ('chkDay', 'theme')]
+
+def native_space(w):
+    """مسافة حقيقية للنافذة نفسها: WM_KEYDOWN/WM_KEYUP على مقبض التشيك بوكس."""
     w.SetFocus()
     for _ in range(3):
         wx.Yield()
-    sim = wx.UIActionSimulator()
-    sim.KeyDown(wx.WXK_SPACE)
-    sim.KeyUp(wx.WXK_SPACE)
-    for _ in range(6):
+    h = w.GetHandle()
+    u32.PostMessageW(h, WM_KEYDOWN, VK_SPACE, 0)
+    u32.PostMessageW(h, WM_KEYUP, VK_SPACE, 0)
+    for _ in range(8):
         wx.Yield()
-        time.sleep(0.05)
+        time.sleep(0.06)
 
 def store():
     try:
@@ -74,7 +74,7 @@ def store():
     except Exception:
         return {}
 
-print('=== 1) المسافة بتقلب التشيك بوكس؟ ===', flush=True)
+print('=== 1) المسافة ===', flush=True)
 space = {}
 for name, _k in BOXES:
     chk = getattr(frame, name, None)
@@ -82,7 +82,7 @@ for name, _k in BOXES:
         print('%-12s MISSING' % name)
         continue
     before = chk.GetValue()
-    key_space(chk)
+    native_space(chk)
     after = chk.GetValue()
     space[name] = (before != after)
     print('%-12s قبل=%-5s بعد=%-5s -> %s' % (name, before, after,
@@ -90,8 +90,19 @@ for name, _k in BOXES:
     if before != after:
         chk.SetValue(before)
 
+print('\n=== 1ب) هل البرنامج بياكل المسافة؟ ===', flush=True)
+chk = frame.chkAwake
+chk.SetFocus()
+wx.Yield()
+evt = wx.KeyEvent(wx.wxEVT_CHAR_HOOK)
+evt.m_keyCode = wx.WXK_SPACE
+try:
+    frame.on_char_hook(evt)
+    print('on_char_hook: skipped=%s (True = المفتاح عدّى للعنصر، مش متاكل)' % evt.GetSkipped())
+except Exception as e:
+    print('on_char_hook error:', e)
+
 print('\n=== 2) الحفظ والإعادة ===', flush=True)
-persist = {}
 for name, key in BOXES:
     chk = getattr(frame, name, None)
     if chk is None:
@@ -104,28 +115,24 @@ for name, key in BOXES:
     if key == 'theme':
         ok = str(s.get('theme')) == ('light' if want else 'dark')
     elif key == 'startWithWindows':
-        ok = (str(s.get(key)) == ('1' if want else '0'))
+        ok = None  # بيتحفظ في الريجستري مش في الملف
     else:
         ok = str(s.get(key)) == ('1' if want else '0')
-    persist[name] = ok
-    print('%-12s المطلوب=%-5s المحفوظ=%-6r -> %s' % (name, want, s.get(key),
-          'بيتحفظ' if ok else 'مش بيتحفظ'))
+    print('%-12s المطلوب=%-5s المحفوظ=%-7r -> %s' % (
+        name, want, s.get(key), 'بيتحفظ' if ok else ('في الريجستري' if ok is None else 'مش بيتحفظ')))
 
 f2 = ui.MainFrame()
 f2.Show(True)
-for _ in range(4):
+for _ in range(5):
     wx.Yield()
-    time.sleep(0.05)
+    time.sleep(0.06)
 for name, key in BOXES:
     chk = getattr(f2, name, None)
-    if chk is None:
-        continue
-    print('%-12s بعد إعادة الفتح = %s' % (name, chk.GetValue()))
+    if chk is not None:
+        print('%-12s بعد إعادة الفتح = %s' % (name, chk.GetValue()))
 f2.Hide()
 
 print('\n=== 3) الأثر الفعلي ===', flush=True)
-# المظهر
-dark_bg = None
 frame.chkDay.SetValue(False)
 frame.on_save_settings()
 wx.Yield()
@@ -134,12 +141,11 @@ frame.chkDay.SetValue(True)
 frame.on_save_settings()
 wx.Yield()
 light_bg = frame.GetBackgroundColour().GetAsString(wx.C2S_HTML_SYNTAX)
-print('المظهر: ليلي=%s | نهاري=%s -> %s' % (dark_bg, light_bg,
-      'المظهر بيتغير' if dark_bg != light_bg else 'المظهر مش بيتغير'))
+print('المظهر: ليلي=%s نهاري=%s -> %s' % (dark_bg, light_bg,
+      'بيتغير' if dark_bg != light_bg else 'مش بيتغير'))
 frame.chkDay.SetValue(False)
 frame.on_save_settings()
 
-# التشغيل مع ويندوز
 frame.chkStartup.SetValue(True)
 frame.on_save_settings()
 wx.Yield()
@@ -148,10 +154,9 @@ frame.chkStartup.SetValue(False)
 frame.on_save_settings()
 wx.Yield()
 off = win.startup_get()
-print('التشغيل مع ويندوز: بعد التشغيل=%s | بعد الإلغاء=%s -> %s' % (
+print('التشغيل مع ويندوز: بعد التشغيل=%s بعد الإلغاء=%s -> %s' % (
     on, off, 'بيشتغل' if (on and not off) else 'مش بيشتغل'))
 
-# أيقونة التخزين (runInBackground)
 frame.chkTray.SetValue(True)
 frame.on_save_settings()
 wx.Yield()
@@ -160,10 +165,10 @@ frame.chkTray.SetValue(False)
 frame.on_save_settings()
 wx.Yield()
 tray_off = getattr(frame, 'tray', None) is not None
-print('الخلفية: أيقونة بعد التشغيل=%s | بعد الإلغاء=%s -> %s' % (
+print('الخلفية: أيقونة بعد التشغيل=%s بعد الإلغاء=%s -> %s' % (
     tray_on, tray_off, 'بيشتغل' if (tray_on and not tray_off) else 'مش بيشتغل'))
 
-# منع النوم + تأكيد الإغلاق على عملية حقيقية
+# منع النوم على عملية حقيقية
 calls = []
 _orig = win.set_awake
 def fake_awake(v):
@@ -173,20 +178,14 @@ def fake_awake(v):
     except Exception:
         return None
 win.set_awake = fake_awake
-asked = []
-_ask0 = frame._ask
-def fake_ask(*a, **k):
-    asked.append(1)
-    return False
-frame._ask = fake_ask
 
 def run_job(keep):
     calls.clear()
     frame.chkAwake.SetValue(keep)
     frame.on_save_settings()
     wx.Yield()
-    frame.start_job(alftools.get('fast'), WAV, os.path.join(TMP, 'out'))
-    for _ in range(20):
+    frame.start_job(alftools.get('fast'), WAV, os.path.join(TMP, 'out%d' % len(calls)))
+    for _ in range(25):
         wx.Yield()
         time.sleep(0.1)
         if calls:
@@ -194,66 +193,79 @@ def run_job(keep):
     rec = list(calls)
     try:
         frame.job.stop()
-    except Exception as e:
-        print('  (تعذّر الإيقاف: %s)' % e)
-    time.sleep(0.5)
+    except Exception:
+        pass
+    time.sleep(0.6)
     wx.Yield()
     return rec
 
 r1 = run_job(True)
-print('منع النوم: مع التشيك=%s -> %s' % (r1, 'بيشتغل' if True in r1 else 'مش بيشتغل'))
 r0 = run_job(False)
-print('منع النوم: بدون التشيك=%s -> %s' % (r0, 'مش بيشتغل' if True not in r0 else 'بيشتغل برضه'))
+print('منع النوم: مع التشيك=%s بدون التشيك=%s -> %s' % (
+    r1, r0, 'بيشتغل' if (True in r1 and True not in r0) else 'مش بيشتغل'))
 
-# تأكيد الإغلاق: نشغّل عملية ونسأل
-asked.clear()
-frame.chkClose.SetValue(True)
-frame.on_save_settings()
-wx.Yield()
-frame.start_job(alftools.get('fast'), WAV, os.path.join(TMP, 'out2'))
-time.sleep(1.0)
-wx.Yield()
-try:
-    frame.on_close()
-except Exception as e:
-    print('  on_close error:', e)
-wx.Yield()
-a1 = len(asked)
-try:
-    frame.job.stop()
-except Exception:
-    pass
-time.sleep(0.5)
-asked.clear()
-frame.chkClose.SetValue(False)
-frame.on_save_settings()
-wx.Yield()
-frame.start_job(alftools.get('fast'), WAV, os.path.join(TMP, 'out3'))
-time.sleep(1.0)
-wx.Yield()
-try:
-    frame.on_close()
-except Exception as e:
-    print('  on_close error:', e)
-wx.Yield()
-a0 = len(asked)
-try:
-    frame.job.stop()
-except Exception:
-    pass
-print('تأكيد الإغلاق: مع التشيك سُئل=%d | بدون التشيك سُئل=%d -> %s' % (
-    a1, a0, 'بيشتغل' if (a1 == 1 and a0 == 0) else 'مش بيشتغل'))
+# تأكيد الإغلاق
+asked = []
+frame._ask = lambda *a, **k: (asked.append(1), False)[1]
+def close_test(confirm):
+    asked.clear()
+    frame.chkClose.SetValue(confirm)
+    frame.on_save_settings()
+    wx.Yield()
+    frame.start_job(alftools.get('fast'), WAV, os.path.join(TMP, 'c%d' % confirm))
+    time.sleep(1.2)
+    wx.Yield()
+    try:
+        frame.on_close(None)
+    except Exception as e:
+        print('  on_close error:', e)
+    wx.Yield()
+    a = len(asked)
+    try:
+        frame.job.stop()
+    except Exception:
+        pass
+    time.sleep(0.6)
+    return a
 
-# التحديث: قراءة المستهلك
-import inspect
-src_all = inspect.getsource(ui)
-for key in ('updNotify', 'updAutoCheck'):
-    lines = [i + 1 for i, ln in enumerate(src_all.splitlines()) if key in ln]
-    print('مستهلك %s في ui.py: %s' % (key, lines[:6]))
+a1 = close_test(True)
+a0 = close_test(False)
+print('تأكيد الإغلاق: مع التشيك سُئل=%d بدون التشيك سُئل=%d -> %s' % (
+    a1, a0, 'بيشتغل' if (a1 >= 1 and a0 == 0) else 'مش بيشتغل'))
 
-print('\nsettings file:', settings._path(), os.path.isfile(settings._path()))
-log = os.path.join(os.environ.get('LOCALAPPDATA') or '', 'الفريد', 'alfareed.log')
-if os.path.isfile(log):
-    print('--- آخر سطور السجل ---')
-    for line in open(log, encoding='utf-8', errors='replace').read().splitlines()[-15:]:
-        print(line[:180])
+# الإعلان عن التحديث
+asked_u = []
+frame._ask_update = lambda v: (asked_u.append(v), False)[1]
+frame.announce = lambda *a, **k: None
+def notify_test(flag_on):
+    asked_u.clear()
+    frame.chkUpdNotify.SetValue(flag_on)
+    frame.on_save_settings()
+    wx.Yield()
+    frame._update_done({'ok': True, 'version': '9.9.9'}, True)
+    wx.Yield()
+    return len(asked_u)
+n1 = notify_test(True)
+n0 = notify_test(False)
+print('الإعلان عن التحديث: مع التشيك سُئل=%d بدون التشيك سُئل=%d -> %s' % (
+    n1, n0, 'بيشتغل' if (n1 >= 1 and n0 == 0) else 'مش بيشتغل'))
+
+# التحقق التلقائي عند بدء التشغيل
+checked = []
+frame.check_update = lambda quiet=False: checked.append(bool(quiet))
+def auto_test(flag_on):
+    checked.clear()
+    frame.chkUpdAuto.SetValue(flag_on)
+    frame.on_save_settings()
+    wx.Yield()
+    frame._startup_checks()
+    for _ in range(30):
+        wx.Yield()
+        time.sleep(0.1)
+    return len(checked)
+au1 = auto_test(True)
+au0 = auto_test(False)
+print('التحقق التلقائي: مع التشيك ندّه=%d بدون التشيك ندّه=%d -> %s' % (
+    au1, au0, 'بيشتغل' if (au1 >= 1 and au0 == 0) else 'مش بيشتغل'))
+
+print('\nsettings:', settings._path(), os.path.isfile(settings._path()))

@@ -1,6 +1,6 @@
 ; مثبت الفريد — NSIS، عربي، من غير صلاحيات مسؤول، ومن غير أي SFX.
 Unicode true
-SetCompressor /SOLID lzma
+SetCompressor zlib
 InstProgressFlags smooth
 SetCompressionLevel 9
 

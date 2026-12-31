@@ -101,13 +101,23 @@ jobs:
           "--- boot line: $ver"
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
+      - name: Pack code zip from code.dat
+        shell: pwsh
+        run: |
+          python -c "import zipfile; z=zipfile.ZipFile(r'$env:RUNNER_TEMP\code.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9); z.write(r'inst\code.dat','code.dat'); z.close()"
+          $z = Get-Item "$env:RUNNER_TEMP\code.zip"
+          "code zip bytes: $($z.Length)"
+          "code zip sha256: $((Get-FileHash $z.FullName -Algorithm SHA256).Hash.ToLower())"
+          $dat = Get-FileHash "inst\code.dat" -Algorithm SHA256
+          "code.dat sha256: $($dat.Hash.ToLower())"
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: testsetup
           path: |
             ${{ runner.temp }}/alfareed-setup.exe
-            inst/code.zip
+            ${{ runner.temp }}/code.zip
 
       - name: Create test release and upload
         shell: pwsh
@@ -129,7 +139,7 @@ jobs:
           }
           "release id: $($rel.id) prerelease: $($rel.prerelease)"
           $exe = Get-Item "$env:RUNNER_TEMP\alfareed-setup.exe"
-          $zip = Get-Item "inst\code.zip"
+          $zip = Get-Item "$env:RUNNER_TEMP\code.zip"
           $exeHash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
           $zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
           foreach ($pair in @(@{ n = 'alfareed-setup.exe'; f = $exe }, @{ n = 'alfareed-code-1.2.4.zip'; f = $zip })) {

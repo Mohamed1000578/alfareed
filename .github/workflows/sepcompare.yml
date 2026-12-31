@@ -1,0 +1,39 @@
+name: sepcompare
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-sepcompare.txt'
+permissions:
+  contents: read
+jobs:
+  cmp:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    env:
+      ALFAREED_NO_BOT: "1"
+      ALFAREED_TEST_DEVICE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install both builds
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          foreach ($b in @(@('new','v1.2.4-test1','C:\cmp-new'), @('old','v1.2.3','C:\cmp-old'))) {
+            $tag = $b[1]; $dir = $b[2]
+            $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/alfareed-setup.exe"
+            curl.exe -sSL -o "$env:RUNNER_TEMP\setup-$($b[0]).exe" $url
+            "downloaded $tag : $((Get-Item "$env:RUNNER_TEMP\setup-$($b[0]).exe").Length)"
+            $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup-$($b[0]).exe" -ArgumentList "/S", "/D=$dir" -PassThru
+            if (-not $p.WaitForExit(1800000)) { $p.Kill(); throw 'install timeout' }
+            "install $tag exit: $($p.ExitCode)"
+            Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          }
+      - name: Compare
+        shell: pwsh
+        run: |
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'inst\sepcompare.py') 'C:\cmp-new\sepcompare.py' -Force
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'inst\septest.py') 'C:\cmp-new\septest.py' -Force
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'inst\septest.py') 'C:\cmp-old\septest.py' -Force
+          & 'C:\cmp-new\python\python.exe' 'C:\cmp-new\sepcompare.py' 'C:\cmp-new' 'C:\cmp-old' "$env:RUNNER_TEMP\cmp"

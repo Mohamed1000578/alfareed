@@ -38,6 +38,11 @@ for name in sorted(os.listdir(SP)):
     if not exts:
         skipped.append((name, 'empty'))
         continue
+    # مجلد بلا أي ملف بايثون مش حزمة (مثال: licensing فيه ملف ملاحظات بس)،
+    # وتجميعه بيكسر الفحص لأن استيراده كان فاشلًا من الأصل.
+    if '.py' not in exts:
+        skipped.append((name, 'no python files'))
+        continue
     zpath = os.path.join(SP, name + '.zip')
     try:
         with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:

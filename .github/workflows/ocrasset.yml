@@ -1,0 +1,57 @@
+name: ocrasset
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  pub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Engine
+        run: |
+          set -e
+          mkdir -p /tmp/llama /tmp/models
+          curl -sSL -o /tmp/llama.tar.gz "https://github.com/ggml-org/llama.cpp/releases/download/b13842/llama-b13842-bin-ubuntu-x64.tar.gz"
+          tar xzf /tmp/llama.tar.gz -C /tmp/llama --strip-components=1
+          curl -sSL -o /tmp/models/q8.gguf "https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF/resolve/65f1372ac46f891145b453606af0659fd87e5913/nuqta-ocr-0.8b-Q8_0.gguf"
+          ls -l /tmp/models
+      - name: Quantize Q5_K_M
+        run: |
+          set -e
+          /tmp/llama/llama-quantize --allow-requantize /tmp/models/q8.gguf /tmp/models/nuqta-ocr-0.8b-Q5_K_M.gguf Q5_K_M 2>&1 | tail -3
+          ls -l /tmp/models/nuqta-ocr-0.8b-Q5_K_M.gguf
+          sha256sum /tmp/models/nuqta-ocr-0.8b-Q5_K_M.gguf
+          stat -c%s /tmp/models/nuqta-ocr-0.8b-Q5_K_M.gguf
+      - name: Publish asset to release ocr-engine-1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG=ocr-engine-1
+          F=/tmp/models/nuqta-ocr-0.8b-Q5_K_M.gguf
+          NAME=$(basename "$F")
+          SZ=$(stat -c%s "$F")
+          SHA=$(sha256sum "$F" | cut -d' ' -f1)
+          echo "local size=$SZ sha=$SHA"
+          RID=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('id',''))")
+          if [ -z "$RID" ]; then
+            BODY=$(python3 -c "import json;print(json.dumps({'tag_name':'$TAG','name':'محرك تحويل الكتب','draft':False,'prerelease':True,'body':'ملف محرك تحويل الكتب المصورة إلى نص (Nuqta 0.8B). ينزّله البرنامج تلقائيا عند أول استخدام.'}))")
+            RID=$(curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -d "$BODY" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases" | python3 -c "import json,sys;print(json.load(sys.stdin).get('id',''))")
+          fi
+          echo "release id=$RID"
+          OLD=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/$RID/assets" | python3 -c "
+import json,sys
+for a in json.load(sys.stdin):
+    if a['name']=='$NAME': print(a['id'])")
+          if [ -n "$OLD" ]; then curl -sS -X DELETE -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$OLD"; fi
+          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" --data-binary @"$F" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RID/assets?name=$NAME" -o /tmp/up.json
+          python3 -c "
+import json
+d=json.load(open('/tmp/up.json'))
+print('asset', d.get('name'), d.get('size'), d.get('state'), d.get('browser_download_url'))
+print('digest', d.get('digest'))"
+          echo "REMOTE_CHECK"
+          curl -sSL -o /tmp/back.gguf "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$NAME"
+          sha256sum /tmp/back.gguf
+          stat -c%s /tmp/back.gguf

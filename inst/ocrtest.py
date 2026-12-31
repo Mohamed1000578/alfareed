@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """اختبار محرك تحويل الكتب المصوّرة على ويندوز من غير الواجهة.
 
-يشغّل التحويل على عيّنة PDF، ويطبع: كود الخروج، والزمن، ونص أول صفحة.
-المحرك والملفات تُقرأ من مجلد الاختبار، لا من المخزن المشفّر.
+بينزّل ملفات المحرك بنفس مسار البرنامج (تحقق حجم وبصمة)، ويحوّل عيّنة PDF،
+ويطبع: كود الخروج، والزمن، ونص أول صفحة.
 """
 import os
 import sys
@@ -16,45 +16,51 @@ except Exception:
 
 ROOT = os.environ.get('ALF_ROOT') or (sys.argv[1] if len(sys.argv) > 1 else '')
 PDF = os.environ.get('OCR_PDF') or os.path.join(ROOT, 'ocr_sample.pdf')
-OCR_DIR = os.environ.get('OCR_DIR') or os.path.join(ROOT, 'ocr-models')
 OUT = os.environ.get('OCR_OUT') or os.path.join(ROOT, 'ocr-out')
 
 sys.path.insert(0, ROOT)
 
-# البرنامج بيحمّل وحداته من كتلة الكود المشفّرة، فبنركّب نفس المستورد هنا
 _src = open(os.path.join(ROOT, 'alfareed.pyw'), encoding='utf-8').read()
 exec(_src.split('def main(')[0])
 _load_blobs()
 _install()
 
-from alf import bookocr, models  # noqa: E402
-
-models.ocr_ready = lambda: True
-
-
-def _ocr_file(which):
-    return os.path.join(OCR_DIR, bookocr.OCR_FILES[which])
-
-
-models.ocr_file = _ocr_file
-
-os.makedirs(OUT, exist_ok=True)
-prog = os.path.join(OUT, 'progress.jsonl')
-open(prog, 'w').close()
+from alf import bookocr, download, models  # noqa: E402
 
 print('ROOT =', ROOT)
-print('PDF =', PDF, 'pages =', bookocr.page_total(PDF))
 print('engine exe =', bookocr.engine_exe('llama-server.exe'),
       os.path.isfile(bookocr.engine_exe('llama-server.exe')))
-print('model =', _ocr_file('model'), os.path.getsize(_ocr_file('model')))
-print('mmproj =', _ocr_file('mmproj'), os.path.getsize(_ocr_file('mmproj')))
+print('catalog model =', models.OCR['model'])
+print('catalog files =', [(f[0], f[1]) for f in models.OCR['files']])
+
+miss = models.plan_missing('bookocr')
+print('missing =', [m['name'] for m in miss])
+if miss:
+    t0 = time.time()
+    download.fetch_all(miss, models.model_dir())
+    print('download seconds = %.1f' % (time.time() - t0))
+
+print('ocr_ready =', models.ocr_ready())
+model = models.ocr_file('model')
+mmproj = models.ocr_file('mmproj')
+print('model =', model, os.path.getsize(model) if model else 0)
+print('mmproj =', mmproj, os.path.getsize(mmproj) if mmproj else 0)
+if not model or not mmproj:
+    print('MODEL NOT READY')
+    sys.exit(4)
+
+print('PDF =', PDF, 'pages =', bookocr.page_total(PDF))
 try:
     import pypdfium2
     print('pypdfium2 =', getattr(pypdfium2, 'V_PYPDFIUM2', 'ok'))
 except Exception as e:
     print('pypdfium2 MISSING:', e)
 
-job = {'input': PDF, 'output': OUT, 'pages': '', 'engine': 'accurate', 'fmt': 'txt'}
+os.makedirs(OUT, exist_ok=True)
+prog = os.path.join(OUT, 'progress.jsonl')
+open(prog, 'w').close()
+
+job = {'input': PDF, 'output': OUT, 'pages': '', 'fmt': 'txt'}
 t0 = time.time()
 rc = bookocr.run(job, prog)
 elapsed = time.time() - t0
@@ -78,4 +84,4 @@ if os.path.isfile(txt):
     arabic = sum(1 for ch in body if '\u0600' <= ch <= '\u06FF')
     print('arabic chars =', arabic)
     sys.exit(0 if (rc == 0 and arabic > 40) else 3)
-sys.exit(4)
+sys.exit(2)

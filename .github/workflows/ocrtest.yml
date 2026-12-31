@@ -47,13 +47,6 @@ jobs:
           & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "*.dll" | Select-Object -Last 1
           & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "llama-server.exe" "llama-mtmd-cli.exe" | Select-Object -Last 1
           (Get-ChildItem $ocr | Measure-Object).Count | ForEach-Object { "ocr files: $_" }
-          # ملفات الموديل
-          $md = Join-Path $root 'ocr-models'
-          New-Item -ItemType Directory -Force -Path $md | Out-Null
-          $base = 'https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF/resolve/65f1372ac46f891145b453606af0659fd87e5913/'
-          curl.exe -sSL -o (Join-Path $md 'nuqta-ocr-0.8b-Q4_K_M.gguf') ($base + 'nuqta-ocr-0.8b-Q4_K_M.gguf')
-          curl.exe -sSL -o (Join-Path $md 'nuqta-ocr-0.8b-mmproj-f16.gguf') ($base + 'nuqta-ocr-0.8b-mmproj-f16.gguf')
-          Get-ChildItem $md | ForEach-Object { "model: $($_.Name) $($_.Length)" }
           # pypdfium2: فكّ عجلة الويندوز في مكتبات بايثون المرفقة
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\wheels" | Out-Null
           python -m pip download pypdfium2 Pillow --only-binary=:all: --platform win_amd64 --python-version 3.11 --no-deps -d "$env:RUNNER_TEMP\wheels" | Select-Object -Last 3

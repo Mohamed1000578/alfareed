@@ -1,0 +1,35 @@
+name: chktest
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-chktest.txt'
+permissions:
+  contents: read
+jobs:
+  chk:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      ALFAREED_NO_BOT: "1"
+      ALFAREED_TEST_DEVICE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install trial build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.2.4-test1/alfareed-setup.exe"
+          curl.exe -sSL -o "$env:RUNNER_TEMP\setup.exe" $url
+          $dir = "C:\chk-app"
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S", "/D=$dir" -PassThru
+          if (-not $p.WaitForExit(1800000)) { $p.Kill(); throw 'install timeout' }
+          "install exit: $($p.ExitCode)"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      - name: Checkbox test
+        shell: pwsh
+        run: |
+          $root = "C:\chk-app"
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'inst\chktest.py') (Join-Path $root 'chktest.py') -Force
+          & (Join-Path $root 'python\python.exe') (Join-Path $root 'chktest.py') $root

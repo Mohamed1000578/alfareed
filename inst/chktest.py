@@ -62,8 +62,8 @@ def native_space(w):
     for _ in range(3):
         wx.Yield()
     h = w.GetHandle()
-    u32.PostMessageW(h, WM_KEYDOWN, VK_SPACE, 0)
-    u32.PostMessageW(h, WM_KEYUP, VK_SPACE, 0)
+    u32.SendMessageW(h, WM_KEYDOWN, VK_SPACE, 0x00000001)
+    u32.SendMessageW(h, WM_KEYUP, VK_SPACE, 0xC0000001)
     for _ in range(8):
         wx.Yield()
         time.sleep(0.06)
@@ -204,14 +204,24 @@ r0 = run_job(False)
 print('منع النوم: مع التشيك=%s بدون التشيك=%s -> %s' % (
     r1, r0, 'بيشتغل' if (True in r1 and True not in r0) else 'مش بيشتغل'))
 
-# تأكيد الإغلاق
-asked = []
-frame._ask = lambda *a, **k: (asked.append(1), False)[1]
+# تأكيد الإغلاق: السؤال الأول دايمًا بيحصل، والتشيك بيحكم على سؤال العملية القائمة
+frame.ask_close = lambda *a, **k: True
+md_calls = []
+class _FakeMD(object):
+    def __init__(self, *a, **k):
+        md_calls.append(a[1] if len(a) > 1 else '')
+    def ShowModal(self):
+        return wx.ID_NO
+    def Destroy(self):
+        pass
+ui.wx.MessageDialog = _FakeMD
+
 def close_test(confirm):
-    asked.clear()
+    md_calls.clear()
     frame.chkClose.SetValue(confirm)
     frame.on_save_settings()
     wx.Yield()
+    frame._quit_requested = False
     frame.start_job(alftools.get('fast'), WAV, os.path.join(TMP, 'c%d' % confirm))
     time.sleep(1.2)
     wx.Yield()
@@ -220,12 +230,14 @@ def close_test(confirm):
     except Exception as e:
         print('  on_close error:', e)
     wx.Yield()
-    a = len(asked)
+    a = len(md_calls)
     try:
         frame.job.stop()
     except Exception:
         pass
     time.sleep(0.6)
+    frame._quit_requested = False
+    frame._closing = False
     return a
 
 a1 = close_test(True)
@@ -250,22 +262,27 @@ n0 = notify_test(False)
 print('الإعلان عن التحديث: مع التشيك سُئل=%d بدون التشيك سُئل=%d -> %s' % (
     n1, n0, 'بيشتغل' if (n1 >= 1 and n0 == 0) else 'مش بيشتغل'))
 
-# التحقق التلقائي عند بدء التشغيل
-checked = []
-frame.check_update = lambda quiet=False: checked.append(bool(quiet))
+# التحقق التلقائي عند بدء التشغيل: نسجّل النداء المؤجل بدل ما نستنى المؤقت
+later = []
+_orig_later = wx.CallLater
+def fake_later(delay, func, *a, **k):
+    later.append((delay, func))
+    return None
+wx.CallLater = fake_later
+
 def auto_test(flag_on):
-    checked.clear()
+    later.clear()
     frame.chkUpdAuto.SetValue(flag_on)
     frame.on_save_settings()
     wx.Yield()
     frame._startup_checks()
-    for _ in range(30):
-        wx.Yield()
-        time.sleep(0.1)
-    return len(checked)
+    wx.Yield()
+    hits = [d for d, f in later if d == 1500]
+    return len(hits)
 au1 = auto_test(True)
 au0 = auto_test(False)
-print('التحقق التلقائي: مع التشيك ندّه=%d بدون التشيك ندّه=%d -> %s' % (
+wx.CallLater = _orig_later
+print('التحقق التلقائي: مع التشيك اتعيّن مؤقت=%d بدون التشيك اتعيّن مؤقت=%d -> %s' % (
     au1, au0, 'بيشتغل' if (au1 >= 1 and au0 == 0) else 'مش بيشتغل'))
 
 print('\nsettings:', settings._path(), os.path.isfile(settings._path()))

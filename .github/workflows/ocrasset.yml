@@ -1,6 +1,9 @@
 name: ocrasset
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-ocrasset.txt'
 permissions:
   contents: write
 jobs:

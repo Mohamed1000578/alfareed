@@ -1,0 +1,34 @@
+name: sepdiag
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-sepdiag.txt'
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      ALFAREED_NO_BOT: "1"
+      ALFAREED_TEST_DEVICE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install trial build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.2.4-test1/alfareed-setup.exe"
+          curl.exe -sSL -o "$env:RUNNER_TEMP\setup.exe" $url
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S", "/D=C:\dg-app" -PassThru
+          if (-not $p.WaitForExit(1800000)) { $p.Kill(); throw 'install timeout' }
+          "install exit: $($p.ExitCode)"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      - name: Diagnose
+        shell: pwsh
+        run: |
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'inst\sepdiag.py') 'C:\dg-app\sepdiag.py' -Force
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'inst\septest.py') 'C:\dg-app\septest.py' -Force
+          & 'C:\dg-app\python\python.exe' 'C:\dg-app\sepdiag.py' 'C:\dg-app' "$env:RUNNER_TEMP\dg"

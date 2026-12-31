@@ -41,12 +41,30 @@ if miss:
     print('download seconds = %.1f' % (time.time() - t0))
 
 print('ocr_ready =', models.ocr_ready())
+from alf import modelstore  # noqa: E402
+for it in models.mark_store(models.ocr_items(), 'bookocr'):
+    n = it.get('name')
+    key = models.store_key(it)
+    try:
+        have = modelstore.have(key, it.get('size'), it.get('sha256'))
+    except Exception as e:
+        have = 'ERR %s' % e
+    plain = models.plain_path(it)
+    print('item', n, '| store_key', key, '| have', have, '| plain exists', os.path.isfile(plain))
+    got = modelstore.materialize(key, os.path.splitext(n)[1] or '.bin')
+    print('   materialize ->', got, os.path.getsize(got) if got and os.path.isfile(got) else 0)
 model = models.ocr_file('model')
 mmproj = models.ocr_file('mmproj')
 print('model =', model, os.path.getsize(model) if model else 0)
 print('mmproj =', mmproj, os.path.getsize(mmproj) if mmproj else 0)
 if not model or not mmproj:
     print('MODEL NOT READY')
+    log = os.path.join(os.environ.get('LOCALAPPDATA') or '', 'الفريد', 'alfareed.log')
+    if os.path.isfile(log):
+        print('--- app log tail ---')
+        with open(log, encoding='utf-8', errors='replace') as f:
+            for line in f.read().splitlines()[-30:]:
+                print(line[:220])
     sys.exit(4)
 
 print('PDF =', PDF, 'pages =', bookocr.page_total(PDF))

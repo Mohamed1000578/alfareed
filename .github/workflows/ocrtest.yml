@@ -45,7 +45,8 @@ jobs:
           $ocr = Join-Path $root 'bin\ocr'
           New-Item -ItemType Directory -Force -Path $ocr | Out-Null
           & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "*.dll" | Select-Object -Last 1
-          & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "llama-server.exe" "llama-mtmd-cli.exe" | Select-Object -Last 1
+          & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "llama-server.exe" | Select-Object -Last 1
+          Move-Item (Join-Path $ocr 'llama-server.exe') (Join-Path $ocr '3f9a1c7d5b2e8046af31c9d2e7b45a18.exe') -Force
           (Get-ChildItem $ocr | Measure-Object).Count | ForEach-Object { "ocr files: $_" }
           # pypdfium2: فكّ عجلة الويندوز في مكتبات بايثون المرفقة
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\wheels" | Out-Null

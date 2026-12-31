@@ -1,0 +1,42 @@
+name: pruneaudit
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-pruneaudit.txt'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download published 1.1.0 installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          "downloaded: $((Get-Item "$env:RUNNER_TEMP\old.exe").Length)"
+      - name: Extract payload
+        shell: pwsh
+        run: |
+          $p = "$env:RUNNER_TEMP\payload"
+          & "C:\Program Files\7-Zip\7z.exe" x "$env:RUNNER_TEMP\old.exe" "-o$p" -y | Select-Object -Last 1
+          "extracted"
+      - name: Dependency audit
+        shell: pwsh
+        run: |
+          $p = "$env:RUNNER_TEMP\payload"
+          & (Join-Path $p 'python\python.exe') (Join-Path $env:GITHUB_WORKSPACE 'inst\pruneaudit.py') (Join-Path $p 'python\Lib\site-packages')
+      - name: Import smoke test
+        shell: pwsh
+        run: |
+          $p = "$env:RUNNER_TEMP\payload"
+          & (Join-Path $p 'python\python.exe') (Join-Path $env:GITHUB_WORKSPACE 'inst\importcheck.py')

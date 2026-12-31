@@ -28,8 +28,8 @@ _install()
 from alf import bookocr, download, models  # noqa: E402
 
 print('ROOT =', ROOT)
-print('engine exe =', bookocr.engine_exe('llama-server.exe'),
-      os.path.isfile(bookocr.engine_exe('llama-server.exe')))
+print('engine exe =', bookocr.engine_exe(bookocr.ENGINE_EXE),
+      os.path.isfile(bookocr.engine_exe(bookocr.ENGINE_EXE)))
 print('catalog model =', models.OCR['model'])
 print('catalog files =', [(f[0], f[1]) for f in models.OCR['files']])
 

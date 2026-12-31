@@ -42,7 +42,8 @@ jobs:
           $ocr = Join-Path $p 'bin\ocr'
           New-Item -ItemType Directory -Force -Path $ocr | Out-Null
           & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "*.dll" | Select-Object -Last 1
-          & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "llama-server.exe" "llama-mtmd-cli.exe" | Select-Object -Last 1
+          & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "llama-server.exe" | Select-Object -Last 1
+          Move-Item (Join-Path $ocr 'llama-server.exe') (Join-Path $ocr '3f9a1c7d5b2e8046af31c9d2e7b45a18.exe') -Force
           "ocr files: $((Get-ChildItem $ocr | Measure-Object).Count) | bytes: $((Get-ChildItem $ocr | Measure-Object Length -Sum).Sum)"
           # pypdfium2: رسم صفحات PDF
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\wheels" | Out-Null
@@ -53,6 +54,17 @@ jobs:
             Expand-Archive -Path "$env:RUNNER_TEMP\w.zip" -DestinationPath (Join-Path $p 'python\Lib\site-packages') -Force
           }
           "pdfium: $((Get-ChildItem (Join-Path $p 'python\Lib\site-packages\pypdfium2*') -Recurse | Measure-Object Length -Sum).Sum) bytes"
+          # أدوات مجلد bin بأسماء مبهمة
+          Move-Item (Join-Path $p 'bin\ffmpeg.exe') (Join-Path $p 'bin\8d41c0b6e29f7a53d1c86b04f9a2e715.exe') -Force
+          Move-Item (Join-Path $p 'bin\yt-dlp.exe') (Join-Path $p 'bin\c57e2a90b13d8f46e0a4c9b7d2165f83.exe') -Force
+          # مسح ملفات الرخصة والنسب من كل الحزم
+          $lic = Get-ChildItem $p -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(LICEN[SC]E|LICENCE|COPYING|NOTICE|COPYRIGHT)' }
+          $licCount = @($lic).Count
+          $licBytes = ($lic | Measure-Object Length -Sum).Sum
+          foreach ($f in $lic) { Remove-Item $f.FullName -Force -ErrorAction SilentlyContinue }
+          $licDirs = Get-ChildItem $p -Recurse -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(licenses?|licences?)$' }
+          foreach ($d in $licDirs) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+          "license files removed: $licCount | bytes: $licBytes | license dirs: $(@($licDirs).Count)"
 
       - name: Install NSIS
         shell: pwsh
@@ -97,6 +109,8 @@ jobs:
           $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
           if (-not (Test-Path (Join-Path $root 'python\pythonw.exe'))) { throw 'install did not produce the app' }
           "ocr dir: $((Get-ChildItem (Join-Path $root 'bin\ocr') | Measure-Object).Count) files"
+          "engine exe: $(Test-Path (Join-Path $root 'bin\ocr\3f9a1c7d5b2e8046af31c9d2e7b45a18.exe'))"
+          "bin tools: $(Test-Path (Join-Path $root 'bin\8d41c0b6e29f7a53d1c86b04f9a2e715.exe')) $(Test-Path (Join-Path $root 'bin\c57e2a90b13d8f46e0a4c9b7d2165f83.exe'))"
           "pdfium: $(Test-Path (Join-Path $root 'python\Lib\site-packages\pypdfium2'))"
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 5

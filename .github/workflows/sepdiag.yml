@@ -13,6 +13,7 @@ jobs:
     env:
       ALFAREED_NO_BOT: "1"
       ALFAREED_TEST_DEVICE: "1"
+      PYTHONIOENCODING: "utf-8"
     steps:
       - uses: actions/checkout@v4
       - name: Install trial build

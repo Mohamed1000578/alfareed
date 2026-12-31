@@ -4,6 +4,12 @@ import os
 import subprocess
 import sys
 
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+
 ROOT = sys.argv[1]
 WORK = sys.argv[2]
 os.makedirs(WORK, exist_ok=True)
@@ -37,11 +43,11 @@ for tag, src in files.items():
     r = subprocess.run([sys.executable, os.path.join(ROOT, 'septest.py'), ROOT, src, out, 'fast'],
                        capture_output=True, text=True, encoding='utf-8', errors='replace', env=env)
     for line in (r.stdout or '').splitlines():
-        print('  | ' + line, flush=True)
+        print('  | ' + line.encode('ascii', 'replace').decode('ascii'), flush=True)
     for line in (r.stderr or '').splitlines()[-10:]:
         print('  ! ' + line, flush=True)
     print('  --- full log since job start ---', flush=True)
     if os.path.isfile(log):
         lines = open(log, encoding='utf-8', errors='replace').read().splitlines()
         for line in lines[before:]:
-            print('  L ' + line[:260], flush=True)
+            print('  L ' + line[:300].encode('ascii', 'replace').decode('ascii'), flush=True)

@@ -204,6 +204,46 @@ r0 = run_job(False)
 print('منع النوم: مع التشيك=%s بدون التشيك=%s -> %s' % (
     r1, r0, 'بيشتغل' if (True in r1 and True not in r0) else 'مش بيشتغل'))
 
+# الإعلان عن التحديث
+asked_u = []
+frame._ask_update = lambda v: (asked_u.append(v), False)[1]
+frame.announce = lambda *a, **k: None
+def notify_test(flag_on):
+    asked_u.clear()
+    frame.chkUpdNotify.SetValue(flag_on)
+    frame.on_save_settings()
+    wx.Yield()
+    frame._update_done({'ok': True, 'version': '9.9.9'}, True)
+    wx.Yield()
+    return len(asked_u)
+n1 = notify_test(True)
+n0 = notify_test(False)
+print('الإعلان عن التحديث: مع التشيك سُئل=%d بدون التشيك سُئل=%d -> %s' % (
+    n1, n0, 'بيشتغل' if (n1 >= 1 and n0 == 0) else 'مش بيشتغل'))
+
+# التحقق التلقائي عند بدء التشغيل: نسجّل النداء المؤجل بدل ما نستنى المؤقت
+later = []
+_orig_later = wx.CallLater
+def fake_later(delay, func, *a, **k):
+    later.append((delay, func))
+    return None
+wx.CallLater = fake_later
+
+def auto_test(flag_on):
+    later.clear()
+    frame.chkUpdAuto.SetValue(flag_on)
+    frame.on_save_settings()
+    wx.Yield()
+    frame._startup_checks()
+    wx.Yield()
+    hits = [d for d, f in later if d == 1500]
+    return len(hits)
+au1 = auto_test(True)
+au0 = auto_test(False)
+wx.CallLater = _orig_later
+print('التحقق التلقائي: مع التشيك اتعيّن مؤقت=%d بدون التشيك اتعيّن مؤقت=%d -> %s' % (
+    au1, au0, 'بيشتغل' if (au1 >= 1 and au0 == 0) else 'مش بيشتغل'))
+
 # تأكيد الإغلاق: السؤال الأول دايمًا بيحصل، والتشيك بيحكم على سؤال العملية القائمة
 frame.ask_close = lambda *a, **k: True
 md_calls = []
@@ -244,45 +284,5 @@ a1 = close_test(True)
 a0 = close_test(False)
 print('تأكيد الإغلاق: مع التشيك سُئل=%d بدون التشيك سُئل=%d -> %s' % (
     a1, a0, 'بيشتغل' if (a1 >= 1 and a0 == 0) else 'مش بيشتغل'))
-
-# الإعلان عن التحديث
-asked_u = []
-frame._ask_update = lambda v: (asked_u.append(v), False)[1]
-frame.announce = lambda *a, **k: None
-def notify_test(flag_on):
-    asked_u.clear()
-    frame.chkUpdNotify.SetValue(flag_on)
-    frame.on_save_settings()
-    wx.Yield()
-    frame._update_done({'ok': True, 'version': '9.9.9'}, True)
-    wx.Yield()
-    return len(asked_u)
-n1 = notify_test(True)
-n0 = notify_test(False)
-print('الإعلان عن التحديث: مع التشيك سُئل=%d بدون التشيك سُئل=%d -> %s' % (
-    n1, n0, 'بيشتغل' if (n1 >= 1 and n0 == 0) else 'مش بيشتغل'))
-
-# التحقق التلقائي عند بدء التشغيل: نسجّل النداء المؤجل بدل ما نستنى المؤقت
-later = []
-_orig_later = wx.CallLater
-def fake_later(delay, func, *a, **k):
-    later.append((delay, func))
-    return None
-wx.CallLater = fake_later
-
-def auto_test(flag_on):
-    later.clear()
-    frame.chkUpdAuto.SetValue(flag_on)
-    frame.on_save_settings()
-    wx.Yield()
-    frame._startup_checks()
-    wx.Yield()
-    hits = [d for d, f in later if d == 1500]
-    return len(hits)
-au1 = auto_test(True)
-au0 = auto_test(False)
-wx.CallLater = _orig_later
-print('التحقق التلقائي: مع التشيك اتعيّن مؤقت=%d بدون التشيك اتعيّن مؤقت=%d -> %s' % (
-    au1, au0, 'بيشتغل' if (au1 >= 1 and au0 == 0) else 'مش بيشتغل'))
 
 print('\nsettings:', settings._path(), os.path.isfile(settings._path()))

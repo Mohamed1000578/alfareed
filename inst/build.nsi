@@ -450,7 +450,9 @@ FunctionEnd
 Function WriteAllFiles
   SetOutPath "$INSTDIR"
   SetOverwrite try
-  File /r /x manifest.txt /x inst-list.txt /x alf /x __pycache__ /x *.pyc "${SRC}\*.*"
+  ; ملف ملف، مش أمر واحد: شريط التقدم بيتحرك مع كل ملف بيتكتب فعلًا.
+  ; أمر File /r الواحد كان بيخلي الشريط واقف من أوله لآخره.
+  !include "__LIST__"
 FunctionEnd
 
 Section "${SECTIONNAME}" SecMain

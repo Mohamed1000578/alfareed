@@ -63,7 +63,13 @@ jobs:
       - name: Build installer
         shell: pwsh
         run: |
+          $av = Get-Content inst\appver.txt
+          $ver = $av[0].Trim(); $ver4 = $av[1].Trim(); $verar = $av[2].Trim()
+          "appver: $ver | $ver4 | $verar"
           $nsi = Get-Content inst\build.nsi -Raw -Encoding UTF8
+          $nsi = $nsi.Replace('__VER4__', $ver4)
+          $nsi = $nsi.Replace('__VERAR__', $verar)
+          $nsi = $nsi.Replace('__VER__', $ver)
           $nsi = $nsi.Replace('__SRC__', "$env:RUNNER_TEMP\payload")
           $nsi = $nsi.Replace('__OUT__', "$env:RUNNER_TEMP\alfareed-setup.exe")
           $nsi = $nsi.Replace('__LIST__', "$PWD\inst\inst-list.txt")
@@ -73,6 +79,10 @@ jobs:
           $f = Get-Item "$env:RUNNER_TEMP\alfareed-setup.exe"
           "built bytes: $($f.Length)"
           "sha256: $((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())"
+          $vi = $f.VersionInfo
+          "installer product version: $($vi.ProductVersion)"
+          "installer file version: $($vi.FileVersion)"
+          if ($vi.ProductVersion -ne $ver) { throw "installer version mismatch: $($vi.ProductVersion) != $ver" }
 
       - name: Silent install and launch check
         shell: pwsh

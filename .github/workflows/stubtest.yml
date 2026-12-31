@@ -1,0 +1,49 @@
+name: stubtest
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-stubtest.txt'
+permissions:
+  contents: read
+jobs:
+  stub:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      ALFAREED_NO_BOT: "1"
+      ALFAREED_TEST_DEVICE: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install trial build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.2.4-test1/alfareed-setup.exe"
+          curl.exe -sSL -o "$env:RUNNER_TEMP\setup.exe" $url
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S", "/D=C:\st-app" -PassThru
+          if (-not $p.WaitForExit(1800000)) { $p.Kill(); throw 'install timeout' }
+          "install exit: $($p.ExitCode)"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      - name: Import librosa as installed
+        shell: pwsh
+        run: |
+          & 'C:\st-app\python\python.exe' -c "import librosa, sys; print('librosa OK', librosa.__version__)"
+          "exit: $LASTEXITCODE"
+      - name: Separate WITHOUT stubs (control)
+        shell: pwsh
+        run: |
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'inst\septest.py') 'C:\st-app\septest.py' -Force
+          $ff = 'C:\st-app\bin\8d41c0b6e29f7a53d1c86b04f9a2e715.exe'
+          & $ff -y -v error -f lavfi -i "sine=frequency=220:duration=20" -f lavfi -i "sine=frequency=660:duration=20" -filter_complex "[0:a][1:a]amix=inputs=2" -ac 2 -ar 44100 "$env:RUNNER_TEMP\mix.wav"
+          "mix bytes: $((Get-Item "$env:RUNNER_TEMP\mix.wav").Length)"
+          & 'C:\st-app\python\python.exe' 'C:\st-app\septest.py' 'C:\st-app' "$env:RUNNER_TEMP\mix.wav" "$env:RUNNER_TEMP\out-before" fast
+      - name: Restore librosa stubs and separate again
+        shell: pwsh
+        run: |
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'inst\librosa_stubs\*') 'C:\st-app\python\Lib\site-packages\librosa\' -Force -Recurse
+          Get-ChildItem 'C:\st-app\python\Lib\site-packages\librosa' -Recurse -Filter *.pyi | ForEach-Object { $_.FullName }
+          & 'C:\st-app\python\python.exe' -c "import librosa; print('librosa OK after stubs', librosa.__version__)"
+          & 'C:\st-app\python\python.exe' 'C:\st-app\septest.py' 'C:\st-app' "$env:RUNNER_TEMP\mix.wav" "$env:RUNNER_TEMP\out-after" fast

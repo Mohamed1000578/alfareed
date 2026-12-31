@@ -43,8 +43,16 @@ jobs:
             RID=$(curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -d "$BODY" "$API/releases" | python3 -c "import json,sys;print(json.load(sys.stdin).get('id',''))")
           fi
           echo "release id=$RID"
-          for NAME in nuqta-ocr-0.8b-Q5_K_M.gguf nuqta-ocr-0.8b-mmproj-f16.gguf; do
-            F=/tmp/models/$NAME
+          for OLDNAME in nuqta-ocr-0.8b-Q5_K_M.gguf nuqta-ocr-0.8b-mmproj-f16.gguf; do
+            IDS=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" "$API/releases/$RID/assets" | python3 -c "import json,sys;print(' '.join(str(a['id']) for a in json.load(sys.stdin) if a['name']=='$OLDNAME'))")
+            for a in $IDS; do curl -sS -X DELETE -H "Authorization: Bearer $GH_TOKEN" "$API/releases/assets/$a"; done
+          done
+          for NAME in 7417e439fce972c807e4f9c9659ef5cb.gguf b0e71cd5750d7c6c9859cb3a0afd97b2.gguf; do
+            case "$NAME" in
+              7417e439*) SRC=/tmp/models/nuqta-ocr-0.8b-Q5_K_M.gguf ;;
+              *) SRC=/tmp/models/nuqta-ocr-0.8b-mmproj-f16.gguf ;;
+            esac
+            F=$SRC
             OLD=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" "$API/releases/$RID/assets" | python3 -c "import json,sys;print(' '.join(str(a['id']) for a in json.load(sys.stdin) if a['name']=='$NAME'))")
             for a in $OLD; do curl -sS -X DELETE -H "Authorization: Bearer $GH_TOKEN" "$API/releases/assets/$a"; done
             curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" --data-binary @"$F" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RID/assets?name=$NAME" -o /tmp/up.json

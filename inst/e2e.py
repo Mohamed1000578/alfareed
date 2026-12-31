@@ -141,7 +141,8 @@ class _MD(object):
     def Destroy(self):
         pass
 ui.wx.MessageDialog = _MD
-frame2.ask_close = lambda *a, **k: (quit_asks.append(1), False)[1]
+# لازم نجاوب «نعم» على سؤال القفل العادي، وإلا الدالة بترجع قبل سؤال العملية
+frame2.ask_close = lambda *a, **k: (quit_asks.append(1), True)[1]
 
 def case(confirm, job):
     quit_asks.clear(); md_calls.clear()

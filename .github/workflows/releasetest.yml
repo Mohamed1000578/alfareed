@@ -65,6 +65,12 @@ jobs:
           $licDirs = Get-ChildItem $p -Recurse -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(licenses?|licences?)$' }
           foreach ($d in $licDirs) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
           "license files removed: $licCount | bytes: $licBytes | license dirs: $(@($licDirs).Count)"
+          # قاعدة ثابتة: نماذج أدوات الفصل والتنقية تفضل جوه المثبت
+          $sep = Join-Path $p 'models\vocal_extraction\bs_roformer_leap_voc.ckpt'
+          if (-not (Test-Path $sep)) { throw 'separation model missing from the payload' }
+          $sepSize = (Get-Item $sep).Length
+          "separation model bytes: $sepSize"
+          if ($sepSize -ne 238220459) { throw "separation model size changed: $sepSize" }
 
       - name: Install NSIS
         shell: pwsh

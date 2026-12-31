@@ -54,6 +54,18 @@ jobs:
             Expand-Archive -Path "$env:RUNNER_TEMP\w.zip" -DestinationPath (Join-Path $p 'python\Lib\site-packages') -Force
           }
           "pdfium: $((Get-ChildItem (Join-Path $p 'python\Lib\site-packages\pypdfium2*') -Recurse | Measure-Object Length -Sum).Sum) bytes"
+          # ملفات مش بتشتغل وقت التشغيل: ترويسات ومكتبات ثابتة ووصفات أنواع
+          $dead = Get-ChildItem $p -Recurse -File -ErrorAction SilentlyContinue | Where-Object {
+            $_.Extension -in @('.lib', '.a', '.pyi', '.h', '.hpp', '.c', '.cpp', '.pyx', '.pxd') -and
+            $_.FullName -notmatch '\\bin\\'
+          }
+          $deadCount = @($dead).Count
+          $deadBytes = ($dead | Measure-Object Length -Sum).Sum
+          foreach ($f in $dead) { Remove-Item $f.FullName -Force -ErrorAction SilentlyContinue }
+          $incDirs = Get-ChildItem $p -Recurse -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'include' }
+          $incFiles = 0
+          foreach ($d in $incDirs) { $incFiles += @(Get-ChildItem $d.FullName -Recurse -File).Count; Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+          "non-runtime files removed: $deadCount | bytes: $deadBytes | include dirs: $(@($incDirs).Count) | include files: $incFiles"
           # أدوات مجلد bin بأسماء مبهمة
           Move-Item (Join-Path $p 'bin\ffmpeg.exe') (Join-Path $p 'bin\8d41c0b6e29f7a53d1c86b04f9a2e715.exe') -Force
           Move-Item (Join-Path $p 'bin\yt-dlp.exe') (Join-Path $p 'bin\c57e2a90b13d8f46e0a4c9b7d2165f83.exe') -Force

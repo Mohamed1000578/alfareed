@@ -53,14 +53,15 @@ jobs:
         shell: pwsh
         run: |
           $root = "C:\sep-${{ matrix.name }}"
-          & (Join-Path $root 'python\python.exe') (Join-Path $env:GITHUB_WORKSPACE 'inst\septest.py') $root "$env:RUNNER_TEMP\mix.mp3" "$env:RUNNER_TEMP\out-mp3" fast
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'inst\septest.py') (Join-Path $root 'septest.py') -Force
+          & (Join-Path $root 'python\python.exe') (Join-Path $root 'septest.py') $root "$env:RUNNER_TEMP\mix.mp3" "$env:RUNNER_TEMP\out-mp3" fast
       - name: Separate m4a
         shell: pwsh
         run: |
           $root = "C:\sep-${{ matrix.name }}"
-          & (Join-Path $root 'python\python.exe') (Join-Path $env:GITHUB_WORKSPACE 'inst\septest.py') $root "$env:RUNNER_TEMP\mix.m4a" "$env:RUNNER_TEMP\out-m4a" fast
+          & (Join-Path $root 'python\python.exe') (Join-Path $root 'septest.py') $root "$env:RUNNER_TEMP\mix.m4a" "$env:RUNNER_TEMP\out-m4a" fast
       - name: Separate wav
         shell: pwsh
         run: |
           $root = "C:\sep-${{ matrix.name }}"
-          & (Join-Path $root 'python\python.exe') (Join-Path $env:GITHUB_WORKSPACE 'inst\septest.py') $root "$env:RUNNER_TEMP\mix.wav" "$env:RUNNER_TEMP\out-wav" fast
+          & (Join-Path $root 'python\python.exe') (Join-Path $root 'septest.py') $root "$env:RUNNER_TEMP\mix.wav" "$env:RUNNER_TEMP\out-wav" fast

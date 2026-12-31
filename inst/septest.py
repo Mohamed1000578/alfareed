@@ -5,6 +5,12 @@ import os
 import sys
 import time
 
+try:
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+except Exception:
+    pass
+
 ROOT = sys.argv[1]
 SRC = sys.argv[2]
 OUT = sys.argv[3]

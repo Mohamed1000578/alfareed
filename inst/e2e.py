@@ -143,6 +143,9 @@ class _MD(object):
 ui.wx.MessageDialog = _MD
 # لازم نجاوب «نعم» على سؤال القفل العادي، وإلا الدالة بترجع قبل سؤال العملية
 frame2.ask_close = lambda *a, **k: (quit_asks.append(1), True)[1]
+# ما نسمحش للنافذة تتقفل فعلًا بين الحالات، وإلا باقي الحالات تنهار
+frame2.Destroy = lambda *a, **k: None
+frame2.Hide = lambda *a, **k: None
 
 def case(confirm, job):
     quit_asks.clear(); md_calls.clear()

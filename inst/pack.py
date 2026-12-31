@@ -18,6 +18,9 @@ for name in os.listdir(os.path.join(PAY, 'python')):
         PTH = os.path.join(PAY, 'python', name)
 
 SKIP = {'setuptools', 'pkg_resources', 'pip', 'wheel', 'distutils-precedence.pth'}
+# دي بتفتح ملفات جواها بمسار __file__، فلو اتجمّعت الاستيراد بيكسر
+NO_PACK = {'pymss', 'pymss_core', 'huggingface_hub', 'torch', 'numpy', 'scipy',
+           'sklearn', 'wx', 'onnxruntime', 'av', 'Crypto', 'numba', 'llvmlite'}
 packed = []
 skipped = []
 
@@ -32,6 +35,10 @@ for name in sorted(os.listdir(SP)):
     for dp, _dn, fn in os.walk(full):
         for f in fn:
             exts.add(os.path.splitext(f)[1].lower())
+    # الحزم اللي بتقرا ملفات بياناتها بمسار __file__ وقت التشغيل ممنوعة من التجميع
+    if name in NO_PACK:
+        skipped.append((name, 'reads own data files'))
+        continue
     if exts - {'.py', '.pyc', '.txt', '.md'}:
         skipped.append((name, 'has ' + ','.join(sorted(exts - {'.py', '.pyc'}))[:40]))
         continue

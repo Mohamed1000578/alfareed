@@ -68,6 +68,18 @@ jobs:
           $incFiles = 0
           foreach ($d in $incDirs) { $incFiles += @(Get-ChildItem $d.FullName -Recurse -File).Count; Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }
           "non-runtime files removed: $deadCount | bytes: $deadBytes | include dirs: $(@($incDirs).Count) | include files: $incFiles"
+          # تقليم أجزاء torch اللي مش بتشتغل في برنامج الفصل: بناء النماذج
+          # والتدريب والتوزيع والتصدير. بوابة الاستيراد بعدها بتمنع أي كسر.
+          $trim = @('_inductor','_dynamo','distributed','ao','testing','onnx','_export')
+          $trimCount = 0
+          foreach ($t in $trim) {
+            $tp = Join-Path $p "python\Lib\site-packages\torch\$t"
+            if (Test-Path $tp) {
+              $trimCount += @(Get-ChildItem $tp -Recurse -File).Count
+              Remove-Item $tp -Recurse -Force -ErrorAction SilentlyContinue
+            }
+          }
+          "torch trimmed files: $trimCount"
           # تجميع حزم بايثون النقية في أرشيفات: عدد ملفات أقل بنفس الوظائف
           $py = Join-Path $p 'python\python.exe'
           & $py inst\pack.py $p "$env:RUNNER_TEMP\packed.txt" | Select-Object -Last 45

@@ -1,0 +1,40 @@
+name: impcheck
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-impcheck.txt'
+permissions:
+  contents: read
+jobs:
+  imp:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      ALFAREED_NO_BOT: "1"
+      ALFAREED_TEST_DEVICE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install trial build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.2.4-test1/alfareed-setup.exe"
+          curl.exe -sSL -o "$env:RUNNER_TEMP\setup.exe" $url
+          $dir = "C:\imp-app"
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S", "/D=$dir" -PassThru
+          if (-not $p.WaitForExit(1800000)) { $p.Kill(); throw 'install timeout' }
+          "install exit: $($p.ExitCode)"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      - name: Import every module the program needs
+        shell: pwsh
+        run: |
+          $root = "C:\imp-app"
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'inst\importcheck.py') (Join-Path $root 'importcheck.py') -Force
+          & (Join-Path $root 'python\python.exe') (Join-Path $root 'importcheck.py')
+          "importcheck exit: $LASTEXITCODE"
+          "--- librosa stub files present? ---"
+          Get-ChildItem (Join-Path $root 'python\Lib\site-packages\librosa') -Recurse -Filter *.pyi | ForEach-Object { $_.FullName }
+          "--- total files in install ---"
+          (Get-ChildItem $root -Recurse -File -Force | Measure-Object).Count

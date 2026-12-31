@@ -56,7 +56,9 @@ jobs:
           "pdfium: $((Get-ChildItem (Join-Path $p 'python\Lib\site-packages\pypdfium2*') -Recurse | Measure-Object Length -Sum).Sum) bytes"
           # ملفات مش بتشتغل وقت التشغيل: ترويسات ومكتبات ثابتة ووصفات أنواع
           $dead = Get-ChildItem $p -Recurse -File -ErrorAction SilentlyContinue | Where-Object {
-            $_.Extension -in @('.lib', '.a', '.pyi', '.h', '.hpp', '.c', '.cpp', '.pyx', '.pxd') -and
+            # .pyi ممنوعة من الحذف: lazy_loader بيقراها وقت الاستيراد ويرمي
+            # ValueError لو مش موجودة (librosa بتستعملها) — ثبتها بفحص فعلي
+            $_.Extension -in @('.lib', '.a', '.h', '.hpp', '.c', '.cpp', '.pyx', '.pxd') -and
             $_.FullName -notmatch '\\bin\\'
           }
           $deadCount = @($dead).Count
@@ -75,6 +77,9 @@ jobs:
             & $py inst\packcheck.py @names
             if ($LASTEXITCODE -ne 0) { throw 'a packed package failed to import' }
           }
+          # بوابة استيراد كاملة بعد التقليم والتجميع: أي حزمة مش بتفتح = فشل
+          & $py inst\importcheck.py
+          if ($LASTEXITCODE -ne 0) { throw 'importcheck failed after stripping/packing' }
           # أدوات مجلد bin بأسماء مبهمة
           Move-Item (Join-Path $p 'bin\ffmpeg.exe') (Join-Path $p 'bin\8d41c0b6e29f7a53d1c86b04f9a2e715.exe') -Force
           Move-Item (Join-Path $p 'bin\yt-dlp.exe') (Join-Path $p 'bin\c57e2a90b13d8f46e0a4c9b7d2165f83.exe') -Force

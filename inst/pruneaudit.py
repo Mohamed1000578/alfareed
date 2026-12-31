@@ -30,12 +30,38 @@ def read_meta(d):
                 name = line.split(':', 1)[1].strip()
             elif line.lower().startswith('requires-dist:'):
                 v = line.split(':', 1)[1].strip()
+                marker = ''
                 if ';' in v:
-                    v = v.split(';')[0]
+                    v, marker = v.split(';', 1)
+                if 'extra ==' in marker or 'extra==' in marker:
+                    continue
                 m = re.match(r'([A-Za-z0-9_.\-]+)', v)
                 if m:
                     deps.append(norm(m.group(1)))
     return norm(name), deps
+
+
+def record_size(dist_dir):
+    rec = os.path.join(dist_dir, 'RECORD')
+    if not os.path.isfile(rec):
+        return 0
+    total = 0
+    base = os.path.dirname(dist_dir)
+    with open(rec, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            parts = line.rsplit(',', 2)
+            if len(parts) != 3:
+                continue
+            name, _h, size = parts
+            try:
+                total += int(size)
+            except ValueError:
+                p = os.path.join(base, name.strip())
+                try:
+                    total += os.path.getsize(p)
+                except OSError:
+                    pass
+    return total
 
 
 def dir_size(p):
@@ -56,7 +82,7 @@ for d in sorted(os.listdir(SP)):
         continue
     name, deps = read_meta(full)
     if name:
-        pkgs[name] = {'deps': deps, 'size': dir_size(full)}
+        pkgs[name] = {'deps': deps, 'size': record_size(full)}
 
 top = {}
 for d in sorted(os.listdir(SP)):

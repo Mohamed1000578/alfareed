@@ -1,0 +1,40 @@
+name: smoke
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-smoke.txt'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      ALFAREED_NO_BOT: "1"
+      ALFAREED_TEST_DEVICE: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.2.4-test1/alfareed-setup.exe"
+          curl.exe -sSL -o "$env:RUNNER_TEMP\setup.exe" $url
+          $len = (Get-Item "$env:RUNNER_TEMP\setup.exe").Length
+          "installer bytes: $len"
+          if ($len -lt 100000000) { throw "installer looks truncated: $len" }
+          "sha256: $((Get-FileHash "$env:RUNNER_TEMP\setup.exe" -Algorithm SHA256).Hash)"
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S", "/D=C:\sm-app" -PassThru
+          if (-not $p.WaitForExit(1800000)) { $p.Kill(); throw 'install timeout' }
+          "install exit: $($p.ExitCode)"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          "installed files: $((Get-ChildItem 'C:\sm-app' -Recurse -File -Force | Measure-Object).Count)"
+      - name: Smoke
+        shell: pwsh
+        run: |
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'inst\smoke.py') 'C:\sm-app\smoke.py' -Force
+          & 'C:\sm-app\python\python.exe' 'C:\sm-app\smoke.py' 'C:\sm-app' "$env:RUNNER_TEMP\sm"
+          "smoke exit: $LASTEXITCODE"

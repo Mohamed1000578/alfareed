@@ -1,0 +1,82 @@
+name: filediff
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-filediff.txt'
+permissions:
+  contents: read
+jobs:
+  diff:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      ALFAREED_NO_BOT: "1"
+      ALFAREED_TEST_DEVICE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install both builds
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          foreach ($b in @(@('new','v1.2.4-test1','C:\fd-new'), @('old','v1.2.3','C:\fd-old'))) {
+            $tag = $b[1]; $dir = $b[2]
+            $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/alfareed-setup.exe"
+            curl.exe -sSL -o "$env:RUNNER_TEMP\s-$($b[0]).exe" $url
+            "downloaded $tag : $((Get-Item "$env:RUNNER_TEMP\s-$($b[0]).exe").Length)"
+            $p = Start-Process -FilePath "$env:RUNNER_TEMP\s-$($b[0]).exe" -ArgumentList "/S", "/D=$dir" -PassThru
+            if (-not $p.WaitForExit(1800000)) { $p.Kill(); throw 'install timeout' }
+            "install $tag exit: $($p.ExitCode)"
+            Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          }
+      - name: Hash every file
+        shell: pwsh
+        run: |
+          foreach ($t in @(@('new','C:\fd-new'), @('old','C:\fd-old'))) {
+            $out = "$env:RUNNER_TEMP\hash-$($t[0]).txt"
+            Get-ChildItem $t[1] -Recurse -File -Force | ForEach-Object {
+              $rel = $_.FullName.Substring($t[1].Length + 1)
+              $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+              "$rel|$($_.Length)|$h"
+            } | Sort-Object | Set-Content -Encoding utf8 $out
+            "hashed $($t[0]): $((Get-Content $out).Count) files"
+          }
+      - name: Diff
+        shell: pwsh
+        run: |
+          $old = @{}
+          foreach ($l in Get-Content "$env:RUNNER_TEMP\hash-old.txt") {
+            $p = $l.Split('|'); $old[$p[0]] = $p[1] + '|' + $p[2]
+          }
+          $new = @{}
+          foreach ($l in Get-Content "$env:RUNNER_TEMP\hash-new.txt") {
+            $p = $l.Split('|'); $new[$p[0]] = $p[1] + '|' + $p[2]
+          }
+          $removed = @($old.Keys | Where-Object { -not $new.ContainsKey($_) } | Sort-Object)
+          $added = @($new.Keys | Where-Object { -not $old.ContainsKey($_) } | Sort-Object)
+          $changed = @($old.Keys | Where-Object { $new.ContainsKey($_) -and $new[$_] -ne $old[$_] } | Sort-Object)
+          "old files: $($old.Count) | new files: $($new.Count)"
+          "removed: $($removed.Count) | added: $($added.Count) | changed: $($changed.Count)"
+          ""
+          "=== CHANGED (same path, different bytes) ==="
+          foreach ($p in $changed) { "$p | old=$($old[$p]) | new=$($new[$p])" }
+          ""
+          "=== ADDED ==="
+          foreach ($p in $added) { "$p | $($new[$p])" }
+          ""
+          "=== REMOVED (by extension) ==="
+          $removed | ForEach-Object { $e = [IO.Path]::GetExtension($_).ToLower(); if (-not $e) { $e = '(none)' }; $e } | Group-Object | Sort-Object Count -Descending | ForEach-Object { "$($_.Name) : $($_.Count)" }
+          ""
+          "=== REMOVED (first 60) ==="
+          $removed | Select-Object -First 60
+          ""
+          "=== REMOVED under bin/ or models/ ==="
+          $removed | Where-Object { $_ -match '^(bin|models)\\' }
+      - name: Upload hash lists
+        uses: actions/upload-artifact@v4
+        with:
+          name: hashes
+          path: |
+            ${{ runner.temp }}/hash-old.txt
+            ${{ runner.temp }}/hash-new.txt

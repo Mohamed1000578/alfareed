@@ -1,0 +1,66 @@
+name: septest
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-septest.txt'
+permissions:
+  contents: read
+jobs:
+  sep:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: old-1.2.3
+            tag: v1.2.3
+            file: alfareed-setup.exe
+          - name: new-trial
+            tag: v1.2.4-test1
+            file: alfareed-setup.exe
+    env:
+      ALFAREED_NO_BOT: "1"
+      ALFAREED_TEST_DEVICE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ${{ matrix.name }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/${{ matrix.tag }}/${{ matrix.file }}"
+          curl.exe -sSL -o "$env:RUNNER_TEMP\setup.exe" $url
+          "downloaded: $((Get-Item "$env:RUNNER_TEMP\setup.exe").Length)"
+          $dir = "C:\sep-${{ matrix.name }}"
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S", "/D=$dir" -PassThru
+          if (-not $p.WaitForExit(1800000)) { $p.Kill(); throw 'install timeout' }
+          "install exit: $($p.ExitCode)"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      - name: Make test audio
+        shell: pwsh
+        run: |
+          $ff = Get-ChildItem "C:\sep-${{ matrix.name }}" -Recurse -Filter *.exe | Where-Object { $_.Length -gt 40000000 } | Select-Object -First 1
+          "ffmpeg candidate: $($ff.FullName)"
+          $out = "$env:RUNNER_TEMP\mix.wav"
+          & $ff.FullName -y -f lavfi -i "sine=frequency=220:duration=20" -f lavfi -i "sine=frequency=660:duration=20" -filter_complex "[0:a][1:a]amix=inputs=2" -ac 2 -ar 44100 $out 2>&1 | Select-Object -Last 3
+          "wav bytes: $((Get-Item $out).Length)"
+          & $ff.FullName -y -i $out -b:a 192k "$env:RUNNER_TEMP\mix.mp3" 2>&1 | Select-Object -Last 2
+          & $ff.FullName -y -i $out -c:a aac -b:a 192k "$env:RUNNER_TEMP\mix.m4a" 2>&1 | Select-Object -Last 2
+          Get-ChildItem "$env:RUNNER_TEMP\mix.*" | ForEach-Object { "sample: $($_.Name) $($_.Length)" }
+      - name: Separate mp3
+        shell: pwsh
+        run: |
+          $root = "C:\sep-${{ matrix.name }}"
+          & (Join-Path $root 'python\python.exe') (Join-Path $env:GITHUB_WORKSPACE 'inst\septest.py') $root "$env:RUNNER_TEMP\mix.mp3" "$env:RUNNER_TEMP\out-mp3" fast
+      - name: Separate m4a
+        shell: pwsh
+        run: |
+          $root = "C:\sep-${{ matrix.name }}"
+          & (Join-Path $root 'python\python.exe') (Join-Path $env:GITHUB_WORKSPACE 'inst\septest.py') $root "$env:RUNNER_TEMP\mix.m4a" "$env:RUNNER_TEMP\out-m4a" fast
+      - name: Separate wav
+        shell: pwsh
+        run: |
+          $root = "C:\sep-${{ matrix.name }}"
+          & (Join-Path $root 'python\python.exe') (Join-Path $env:GITHUB_WORKSPACE 'inst\septest.py') $root "$env:RUNNER_TEMP\mix.wav" "$env:RUNNER_TEMP\out-wav" fast

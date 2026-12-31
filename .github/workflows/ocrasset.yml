@@ -17,36 +17,39 @@ jobs:
           mkdir -p /tmp/llama /tmp/models
           curl -sSL -o /tmp/llama.tar.gz "https://github.com/ggml-org/llama.cpp/releases/download/b13842/llama-b13842-bin-ubuntu-x64.tar.gz"
           tar xzf /tmp/llama.tar.gz -C /tmp/llama --strip-components=1
-          curl -sSL -o /tmp/models/q8.gguf "https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF/resolve/65f1372ac46f891145b453606af0659fd87e5913/nuqta-ocr-0.8b-Q8_0.gguf"
+          B="https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF/resolve/65f1372ac46f891145b453606af0659fd87e5913"
+          curl -sSL -o /tmp/models/q8.gguf "$B/nuqta-ocr-0.8b-Q8_0.gguf"
+          curl -sSL -o /tmp/models/nuqta-ocr-0.8b-mmproj-f16.gguf "$B/nuqta-ocr-0.8b-mmproj-f16.gguf"
           ls -l /tmp/models
       - name: Quantize Q5_K_M
         run: |
           set -e
           /tmp/llama/llama-quantize --allow-requantize /tmp/models/q8.gguf /tmp/models/nuqta-ocr-0.8b-Q5_K_M.gguf Q5_K_M 2>&1 | tail -3
           F=/tmp/models/nuqta-ocr-0.8b-Q5_K_M.gguf
-          ls -l "$F"
-          stat -c 'bytes=%s' "$F"
+          stat -c 'model bytes=%s' "$F"
           sha256sum "$F"
-      - name: Publish asset to release ocr-engine-1
+          stat -c 'mmproj bytes=%s' /tmp/models/nuqta-ocr-0.8b-mmproj-f16.gguf
+          sha256sum /tmp/models/nuqta-ocr-0.8b-mmproj-f16.gguf
+      - name: Publish both files to release ocr-engine-1
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           TAG=ocr-engine-1
-          F=/tmp/models/nuqta-ocr-0.8b-Q5_K_M.gguf
-          NAME=$(basename "$F")
           API="https://api.github.com/repos/$GITHUB_REPOSITORY"
           RID=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" "$API/releases/tags/$TAG" | python3 -c "import json,sys;print(json.load(sys.stdin).get('id',''))")
           if [ -z "$RID" ]; then
-            BODY='{"tag_name":"ocr-engine-1","name":"OCR engine files","draft":false,"prerelease":true,"body":"Nuqta 0.8B book OCR model used by the app."}'
+            BODY='{"tag_name":"ocr-engine-1","name":"OCR engine files","draft":false,"prerelease":true,"body":"ملفات محرك تحويل الكتب المصوّرة إلى نص."}'
             RID=$(curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -d "$BODY" "$API/releases" | python3 -c "import json,sys;print(json.load(sys.stdin).get('id',''))")
           fi
           echo "release id=$RID"
-          OLD=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" "$API/releases/$RID/assets" | python3 -c "import json,sys;print(' '.join(str(a['id']) for a in json.load(sys.stdin) if a['name']=='$NAME'))")
-          for a in $OLD; do curl -sS -X DELETE -H "Authorization: Bearer $GH_TOKEN" "$API/releases/assets/$a"; done
-          curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" --data-binary @"$F" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RID/assets?name=$NAME" -o /tmp/up.json
-          python3 -c "import json;d=json.load(open('/tmp/up.json'));print('asset',d.get('name'),d.get('size'),d.get('state'));print('digest',d.get('digest'));print('url',d.get('browser_download_url'))"
-          echo "--- verify by downloading back ---"
-          curl -sSL -o /tmp/back.gguf "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$NAME"
-          stat -c 'back bytes=%s' /tmp/back.gguf
-          sha256sum /tmp/back.gguf
+          for NAME in nuqta-ocr-0.8b-Q5_K_M.gguf nuqta-ocr-0.8b-mmproj-f16.gguf; do
+            F=/tmp/models/$NAME
+            OLD=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" "$API/releases/$RID/assets" | python3 -c "import json,sys;print(' '.join(str(a['id']) for a in json.load(sys.stdin) if a['name']=='$NAME'))")
+            for a in $OLD; do curl -sS -X DELETE -H "Authorization: Bearer $GH_TOKEN" "$API/releases/assets/$a"; done
+            curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" --data-binary @"$F" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RID/assets?name=$NAME" -o /tmp/up.json
+            python3 -c "import json;d=json.load(open('/tmp/up.json'));print('asset',d.get('name'),d.get('size'),d.get('state'),d.get('digest'))"
+            curl -sSL -o /tmp/back.bin "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$NAME"
+            stat -c 'back bytes=%s' /tmp/back.bin
+            sha256sum /tmp/back.bin
+          done

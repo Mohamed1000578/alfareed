@@ -1,0 +1,110 @@
+name: instbench
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-instbench.txt'
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      ALFAREED_NO_BOT: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download published 1.1.0 installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"
+          $a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          "downloaded: $((Get-Item "$env:RUNNER_TEMP\old.exe").Length)"
+
+      - name: Extract payload and add OCR engine
+        shell: pwsh
+        run: |
+          $p = "$env:RUNNER_TEMP\payload"
+          & "C:\Program Files\7-Zip\7z.exe" x "$env:RUNNER_TEMP\old.exe" "-o$p" -y | Select-Object -Last 1
+          Copy-Item inst\code.dat "$p\code.dat" -Force
+          Copy-Item inst\alfareed.pyw "$p\alfareed.pyw" -Force
+          $zip = "$env:RUNNER_TEMP\llama.zip"
+          curl.exe -sSL -o $zip "https://github.com/ggml-org/llama.cpp/releases/download/b13842/llama-b13842-bin-win-cpu-x64.zip"
+          $ocr = Join-Path $p 'bin\ocr'
+          New-Item -ItemType Directory -Force -Path $ocr | Out-Null
+          & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "*.dll" | Select-Object -Last 1
+          & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "llama-server.exe" "llama-mtmd-cli.exe" | Select-Object -Last 1
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\wheels" | Out-Null
+          python -m pip download pypdfium2 Pillow --only-binary=:all: --platform win_amd64 --python-version 3.11 --no-deps -d "$env:RUNNER_TEMP\wheels" | Select-Object -Last 2
+          foreach ($w in (Get-ChildItem "$env:RUNNER_TEMP\wheels\*.whl")) {
+            Copy-Item $w.FullName "$env:RUNNER_TEMP\w.zip" -Force
+            Expand-Archive -Path "$env:RUNNER_TEMP\w.zip" -DestinationPath (Join-Path $p 'python\Lib\site-packages') -Force
+          }
+          $all = (Get-ChildItem $p -Recurse -File | Measure-Object Length -Sum)
+          "payload files: $($all.Count) | bytes: $($all.Sum)"
+          "--- top level ---"
+          Get-ChildItem $p | ForEach-Object {
+            $s = if ($_.PSIsContainer) { (Get-ChildItem $_.FullName -Recurse -File | Measure-Object Length -Sum).Sum } else { $_.Length }
+            [pscustomobject]@{ Name = $_.Name; MB = [math]::Round($s / 1MB, 1) }
+          } | Sort-Object MB -Descending | Select-Object -First 12 | Format-Table -AutoSize | Out-String -Width 200
+          "--- biggest folders under python\Lib\site-packages ---"
+          $sp = Join-Path $p 'python\Lib\site-packages'
+          if (Test-Path $sp) {
+            Get-ChildItem $sp | ForEach-Object {
+              $s = if ($_.PSIsContainer) { (Get-ChildItem $_.FullName -Recurse -File | Measure-Object Length -Sum).Sum } else { $_.Length }
+              [pscustomobject]@{ Name = $_.Name; MB = [math]::Round($s / 1MB, 1) }
+            } | Sort-Object MB -Descending | Select-Object -First 15 | Format-Table -AutoSize | Out-String -Width 200
+          }
+
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress | Select-Object -Last 2
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /VERSION
+
+      - name: Build and time variants
+        shell: pwsh
+        run: |
+          $av = Get-Content inst\appver.txt
+          $ver = $av[0].Trim(); $ver4 = $av[1].Trim(); $verar = $av[2].Trim()
+          $base = Get-Content inst\build.nsi -Raw -Encoding UTF8
+          $base = $base.Replace('__VER4__', $ver4).Replace('__VERAR__', $verar).Replace('__VER__', $ver)
+          $base = $base.Replace('__SRC__', "$env:RUNNER_TEMP\payload").Replace('__LIST__', "$PWD\inst\inst-list.txt")
+          $variants = @(
+            @{ n = 'lzma-solid-9'; head = 'SetCompressor /SOLID lzma'; lvl = 'SetCompressionLevel 9' },
+            @{ n = 'lzma-solid-5'; head = 'SetCompressor /SOLID lzma'; lvl = 'SetCompressionLevel 5' },
+            @{ n = 'zlib-solid-9'; head = 'SetCompressor /SOLID zlib'; lvl = 'SetCompressionLevel 9' },
+            @{ n = 'zlib-nosolid-9'; head = 'SetCompressor zlib'; lvl = 'SetCompressionLevel 9' }
+          )
+          $rows = @()
+          foreach ($v in $variants) {
+            $nsi = $base
+            $nsi = $nsi.Replace('SetCompressor /SOLID lzma', $v.head)
+            $nsi = $nsi.Replace('SetCompressionLevel 9', $v.lvl)
+            $out = "$env:RUNNER_TEMP\$($v.n).exe"
+            $nsi = $nsi.Replace('__OUT__', $out)
+            [System.IO.File]::WriteAllText("$env:RUNNER_TEMP\b-$($v.n).nsi", $nsi, (New-Object System.Text.UTF8Encoding($true)))
+            $tb = [System.Diagnostics.Stopwatch]::StartNew()
+            & "C:\Program Files (x86)\NSIS\makensis.exe" "$env:RUNNER_TEMP\b-$($v.n).nsi" | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "build failed: $($v.n)" }
+            $tb.Stop()
+            $f = Get-Item $out
+            $dir = "C:\alfbench-$($v.n)"
+            if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+            $ti = [System.Diagnostics.Stopwatch]::StartNew()
+            $pr = Start-Process -FilePath $out -ArgumentList "/S", "/D=$dir" -PassThru
+            if (-not $pr.WaitForExit(1800000)) { $pr.Kill(); throw "install timeout: $($v.n)" }
+            $ti.Stop()
+            $installed = (Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum)
+            "VARIANT $($v.n) | exe MB=$([math]::Round($f.Length/1MB,1)) | build s=$([math]::Round($tb.Elapsed.TotalSeconds,1)) | install s=$([math]::Round($ti.Elapsed.TotalSeconds,1)) | installed MB=$([math]::Round($installed.Sum/1MB,1)) | exit=$($pr.ExitCode)"
+            $rows += [pscustomobject]@{ variant = $v.n; exe_mb = [math]::Round($f.Length/1MB,1); build_s = [math]::Round($tb.Elapsed.TotalSeconds,1); install_s = [math]::Round($ti.Elapsed.TotalSeconds,1); exit = $pr.ExitCode }
+            Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item $out -Force -ErrorAction SilentlyContinue
+          }
+          "--- summary ---"
+          $rows | Format-Table -AutoSize | Out-String -Width 200

@@ -466,6 +466,10 @@ Section "${SECTIONNAME}" SecMain
   SetDetailsPrint none
   FindWindow $7 "#32770" "" $HWNDPARENT
   GetDlgItem $8 $7 1006
+  ; قارئ الشاشة ما يعلنش أسماء الملفات: قائمة التفاصيل مخفية تمامًا عن النظام،
+  ; فمفيش حدث اسم ملف يتقرأ. اللي يفضل مسموع: رسالة الحالة والنسبة.
+  ShowWindow $8 0
+  SetDetailsPrint none
   SendMessage $8 ${WM_SETTEXT} 0 "STR:جارٍ تثبيت ${APPNAME} ${APPVERAR}"
   SetOutPath "$INSTDIR"
   ; «حاول» بدل «اكتب»: لو ملف واحد مقفول (مضاد فيروسات أو برنامج شغال)

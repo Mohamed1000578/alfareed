@@ -11,12 +11,5 @@
     "sha256": "f0d7dabba98ef21a8687cb2aebcfb83d37423348e3f163a6bf1abb52b8ca05b3",
     "size": 265632,
     "note": "مشحونة داخل المثبت في مجلد python، ولا تُنزَّل من الإنترنت"
-  },
-  "code": {
-    "version": "1.2.4",
-    "min": "1.0",
-    "url": "https://github.com/Mohamed1000578/alfareed/releases/download/v1.2.4/alfareed-code-1.2.4.zip",
-    "size": 4533477,
-    "sha256": "9a6261416117dc462821df4223d0beaf1d441a7454d1df3f64253eca966756c2"
   }
 }

@@ -62,6 +62,23 @@ static void mkdirs(const char *rel) {
     CreateDirectoryA(buf, NULL);
 }
 
+static void probe_writes(void) {
+    const char *names[2] = { "__probe.tmp", "alfareed.pyw" };
+    for (int i = 0; i < 2; ++i) {
+        char p[MAX_PATH * 2];
+        snprintf(p, sizeof(p), "%s\\%s", g_dest, names[i]);
+        HANDLE h = CreateFileA(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        DWORD e1 = (h == INVALID_HANDLE_VALUE) ? GetLastError() : 0;
+        if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); DeleteFileA(p); }
+        wchar_t w[MAX_PATH * 2];
+        MultiByteToWideChar(CP_UTF8, 0, p, -1, w, MAX_PATH * 2);
+        HANDLE h2 = CreateFileW(w, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        DWORD e2 = (h2 == INVALID_HANDLE_VALUE) ? GetLastError() : 0;
+        if (h2 != INVALID_HANDLE_VALUE) { CloseHandle(h2); DeleteFileW(w); }
+        logf_("probe %s : A err=%lu | W err=%lu", names[i], e1, e2);
+    }
+}
+
 static void open_file(const char *rel) {
     char path[MAX_PATH * 2];
     char dir[MAX_PATH * 2];
@@ -221,6 +238,7 @@ int main(int argc, char **argv) {
     if (!objbuf) die("aes oom");
     if (BCryptGenerateSymmetricKey(alg, &kh, objbuf, cb, key, 32, 0) < 0) die("aes key");
 
+    probe_writes();
     ZSTD_DStream *z = ZSTD_createDStream();
     unsigned char *inbuf = (unsigned char *)malloc(chunk + 64);
     unsigned char *outbuf = (unsigned char *)malloc(1 << 20);

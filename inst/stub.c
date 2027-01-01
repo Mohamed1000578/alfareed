@@ -4,6 +4,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
 #include <bcrypt.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,7 +29,20 @@ static char g_name[1024];
 static unsigned g_namelen;
 static unsigned long long g_total_files, g_total_bytes;
 
+static FILE *g_log;
+static void logf_(const char *fmt, ...) {
+    va_list ap;
+    if (!g_log) g_log = fopen("stub.log", "w");
+    if (!g_log) return;
+    va_start(ap, fmt);
+    vfprintf(g_log, fmt, ap);
+    va_end(ap);
+    fprintf(g_log, "\n");
+    fflush(g_log);
+}
+
 static void die(const char *m) {
+    logf_("FATAL %s (winerr %lu)", m, GetLastError());
     fprintf(stderr, "stub: %s (err %lu)\n", m, GetLastError());
     ExitProcess(2);
 }
@@ -144,14 +158,19 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: stub <data.dat> <dest>\n");
         return 1;
     }
+    logf_("start: dat=%s dest=%s", argv[1], argv[2]);
     snprintf(g_dest, sizeof(g_dest), "%s", argv[2]);
     strncpy(g_dest, argv[2], sizeof(g_dest) - 1);
 
     FILE *f = fopen(argv[1], "rb");
     if (!f) die("cannot open data.dat");
+    fseek(f, 0, SEEK_END);
+    logf_("data.dat size %ld", ftell(f));
+    fseek(f, 0, SEEK_SET);
     unsigned char head[64];
     if (fread(head, 1, 64, f) != 64) die("short header");
     if (memcmp(head, MAGIC, 8) != 0) die("bad magic");
+    logf_("header ok");
     unsigned chunk = *(unsigned *)(head + 12);
     unsigned long long nchunks = *(unsigned long long *)(head + 16);
     unsigned char salt[16];
@@ -159,6 +178,7 @@ int main(int argc, char **argv) {
 
     unsigned char key[32];
     sha256(SECRET, sizeof(SECRET) - 1, salt, 16, key);
+    logf_("chunks=%llu chunk=%u", nchunks, chunk);
 
     struct { unsigned long long off, len; unsigned char nonce[12]; } *tab;
     tab = (void *)malloc((size_t)nchunks * sizeof(*tab));
@@ -192,6 +212,7 @@ int main(int argc, char **argv) {
     g_got = 0;
 
     for (unsigned long long i = 0; i < nchunks; ++i) {
+        if (i == 0 || i + 1 == nchunks) logf_("chunk %llu", i);
         fseek(f, base + (long)tab[i].off, SEEK_SET);
         size_t clen = (size_t)tab[i].len;
         if (fread(inbuf, 1, clen, f) != clen) die("short chunk");
@@ -222,6 +243,7 @@ int main(int argc, char **argv) {
         }
     }
     fclose(f);
+    logf_("done files=%llu bytes=%llu", g_total_files, g_total_bytes);
     printf("extracted %llu files, %llu bytes\n", g_total_files, g_total_bytes);
     return 0;
 }

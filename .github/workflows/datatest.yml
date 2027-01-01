@@ -64,8 +64,13 @@ jobs:
           Remove-Item 'C:\ds-out' -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory 'C:\ds-out' | Out-Null
           $sw = [Diagnostics.Stopwatch]::StartNew()
-          & "$env:RUNNER_TEMP\stub-dir\stub.exe" "$env:RUNNER_TEMP\stub-dir\data.dat" 'C:\ds-out'
+          Push-Location "$env:RUNNER_TEMP\stub-dir"
+          & ".\stub.exe" ".\data.dat" 'C:\ds-out' 2>&1 | ForEach-Object { "stub> $_" }
+          $code = $LASTEXITCODE
+          Pop-Location
           $sw.Stop()
+          if (Test-Path "$env:RUNNER_TEMP\stub-dir\stub.log") { Get-Content "$env:RUNNER_TEMP\stub-dir\stub.log" | ForEach-Object { "log> $_" } }
+          "stub exit code: $code"
           "stub exit: $LASTEXITCODE | seconds: $([math]::Round($sw.Elapsed.TotalSeconds,2))"
           $src = (Get-ChildItem 'C:\ds-src' -Recurse -File -Force | Measure-Object).Count
           $out = (Get-ChildItem 'C:\ds-out' -Recurse -File -Force | Measure-Object).Count

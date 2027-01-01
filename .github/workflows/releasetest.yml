@@ -256,6 +256,16 @@ jobs:
           "--- boot line: $ver"
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
+      - name: Check the notice announcement
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          Copy-Item inst\alfboot.py "$env:RUNNER_TEMP\alfboot.py" -Force
+          Copy-Item inst\noticetest.py "$env:RUNNER_TEMP\noticetest.py" -Force
+          & (Join-Path $root 'python\python.exe') "$env:RUNNER_TEMP\noticetest.py" $root $env:RUNNER_TEMP
+          "notice test exit: $LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { throw 'notice announcement test failed' }
+
       - name: Pack code zip from code.dat
         shell: pwsh
         run: |

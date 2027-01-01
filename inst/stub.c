@@ -192,10 +192,19 @@ int wmain(int argc, wchar_t **argv) {
     logf_("dest attrs=0x%lx (0xFFFFFFFF = missing, 0x10 = dir)", attrs);
 
     FILE *f = _wfopen(argv[1], L"rb");
-    if (!f) die("cannot open data.dat");
-    fseek(f, 0, SEEK_END);
-    logf_("data.dat size %ld", ftell(f));
-    fseek(f, 0, SEEK_SET);
+    if (!f) die("cannot open payload exe");
+    _fseeki64(f, 0, SEEK_END);
+    long long fsz = _ftelli64(f);
+    if (fsz < 24) die("payload exe too small");
+    _fseeki64(f, fsz - 24, SEEK_SET);
+    unsigned char foot[24];
+    if (fread(foot, 1, 24, f) != 24) die("short footer");
+    if (memcmp(foot, "ALFPAY1", 8) != 0) die("no payload in exe");
+    unsigned long long poff = *(unsigned long long *)(foot + 8);
+    unsigned long long plen = *(unsigned long long *)(foot + 16);
+    if (poff + plen > (unsigned long long)fsz) die("payload out of range");
+    logf_("payload off=%llu len=%llu exe=%lld", poff, plen, fsz);
+    _fseeki64(f, (long long)poff, SEEK_SET);
     unsigned char head[64];
     if (fread(head, 1, 64, f) != 64) die("short header");
     if (memcmp(head, MAGIC, 8) != 0) die("bad magic");

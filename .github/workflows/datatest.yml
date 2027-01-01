@@ -67,7 +67,21 @@ jobs:
           "dest: $outDir | exists: $(Test-Path $outDir)" 
           $sw = [Diagnostics.Stopwatch]::StartNew()
           Push-Location "$env:RUNNER_TEMP\stub-dir"
-          & ".\stub.exe" ".\data.dat" $outDir 2>&1 | ForEach-Object { "stub> $_" }
+          # المثبت الحقيقي: الستاب + الحمولة ملزوقة في آخر الملف + بصمة ٢٤ بايت
+          $pkg = "$env:RUNNER_TEMP\stub-dir\payload.exe"
+          Copy-Item ".\stub.exe" $pkg -Force
+          $off = (Get-Item $pkg).Length
+          $dl = (Get-Item ".\data.dat").Length
+          $o = [System.IO.File]::Open($pkg, 'Append')
+          $i2 = [System.IO.File]::OpenRead("$env:RUNNER_TEMP\stub-dir\data.dat")
+          $i2.CopyTo($o); $i2.Close()
+          $ft = New-Object byte[] 24
+          [System.Text.Encoding]::ASCII.GetBytes('ALFPAY1').CopyTo($ft, 0)
+          [BitConverter]::GetBytes([uint64]$off).CopyTo($ft, 8)
+          [BitConverter]::GetBytes([uint64]$dl).CopyTo($ft, 16)
+          $o.Write($ft, 0, 24); $o.Close()
+          "payload exe: $((Get-Item $pkg).Length) bytes (off=$off len=$dl)"
+          & ".\payload.exe" ".\payload.exe" $outDir 2>&1 | ForEach-Object { "stub> $_" }
           $code = $LASTEXITCODE
           Pop-Location
           $sw.Stop()

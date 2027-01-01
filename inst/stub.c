@@ -20,7 +20,7 @@ static const unsigned char SECRET[] =
     "alfareed-data-v1|7f3a|q9|inner|w2z|r8|moh|ayed|klf|31|nd|cb|ult";
 
 static char g_dest[MAX_PATH * 2];
-static FILE *g_out;
+static HANDLE g_out = INVALID_HANDLE_VALUE;
 static unsigned long long g_left;
 static unsigned long long g_count;
 static int g_state; /* 0 count, 1 namelen, 2 name, 3 size, 4 data */
@@ -73,11 +73,12 @@ static void open_file(const char *rel) {
         *slash = 0;
         mkdirs(dir + strlen(g_dest) + 1);
     }
-    g_out = fopen(path, "wb");
-    if (!g_out) {
-        logf_("cannot create [%s] errno=%d winerr=%lu pathlen=%d dest=[%s] rel=[%s]",
-              path, errno, GetLastError(), (int)strlen(path), g_dest, rel);
-        fprintf(stderr, "stub: cannot create %s (errno %d)\n", path, errno);
+    wchar_t wpath[MAX_PATH * 2];
+    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, MAX_PATH * 2)) die("utf8 path");
+    g_out = CreateFileW(wpath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (g_out == INVALID_HANDLE_VALUE) {
+        logf_("CreateFileW failed winerr=%lu path=[%s]", GetLastError(), path);
+        fprintf(stderr, "stub: cannot create %s (winerr %lu)\n", path, GetLastError());
         ExitProcess(3);
     }
     if (g_total_files < 3) logf_("entry %llu name=[%s] size=%llu", g_total_files, rel, g_left);
@@ -87,14 +88,17 @@ static void feed(const unsigned char *p, size_t n) {
     while (n) {
         if (g_state == 4) {
             size_t take = (size_t)(n < g_left ? n : g_left);
-            if (take && fwrite(p, 1, take, g_out) != take) die("write");
+            if (take) {
+                DWORD wrote = 0;
+                if (!WriteFile(g_out, p, (DWORD)take, &wrote, NULL) || wrote != (DWORD)take) die("write");
+            }
             g_left -= take;
             p += take;
             n -= take;
             g_total_bytes += take;
             if (g_left == 0) {
-                fclose(g_out);
-                g_out = NULL;
+                CloseHandle(g_out);
+                g_out = INVALID_HANDLE_VALUE;
                 g_state = 1;
                 g_need = 2;
                 g_got = 0;
@@ -130,8 +134,8 @@ static void feed(const unsigned char *p, size_t n) {
             g_total_files++;
             g_state = 4;
             if (g_left == 0) {
-                fclose(g_out);
-                g_out = NULL;
+                CloseHandle(g_out);
+                g_out = INVALID_HANDLE_VALUE;
                 g_state = 1;
             }
             g_need = 2;

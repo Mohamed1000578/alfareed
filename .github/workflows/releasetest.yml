@@ -36,24 +36,6 @@ jobs:
           Copy-Item inst\code.dat "$p\code.dat" -Force
           Copy-Item inst\alfareed.pyw "$p\alfareed.pyw" -Force
           "code.dat sha256: $((Get-FileHash "$p\code.dat" -Algorithm SHA256).Hash.ToLower())"
-          # محرك تحويل الكتب: llama.cpp لويندوز CPU (كل الـDLLs مع الخادم)
-          $zip = "$env:RUNNER_TEMP\llama.zip"
-          curl.exe -sSL -o $zip "https://github.com/ggml-org/llama.cpp/releases/download/b13842/llama-b13842-bin-win-cpu-x64.zip"
-          $ocr = Join-Path $p 'bin\ocr'
-          New-Item -ItemType Directory -Force -Path $ocr | Out-Null
-          & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "*.dll" | Select-Object -Last 1
-          & "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "llama-server.exe" | Select-Object -Last 1
-          Move-Item (Join-Path $ocr 'llama-server.exe') (Join-Path $ocr '3f9a1c7d5b2e8046af31c9d2e7b45a18.exe') -Force
-          "ocr files: $((Get-ChildItem $ocr | Measure-Object).Count) | bytes: $((Get-ChildItem $ocr | Measure-Object Length -Sum).Sum)"
-          # pypdfium2: رسم صفحات PDF
-          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\wheels" | Out-Null
-          python -m pip download pypdfium2 Pillow --only-binary=:all: --platform win_amd64 --python-version 3.11 --no-deps -d "$env:RUNNER_TEMP\wheels" | Select-Object -Last 2
-          foreach ($w in (Get-ChildItem "$env:RUNNER_TEMP\wheels\*.whl")) {
-            "wheel: $($w.Name)"
-            Copy-Item $w.FullName "$env:RUNNER_TEMP\w.zip" -Force
-            Expand-Archive -Path "$env:RUNNER_TEMP\w.zip" -DestinationPath (Join-Path $p 'python\Lib\site-packages') -Force
-          }
-          "pdfium: $((Get-ChildItem (Join-Path $p 'python\Lib\site-packages\pypdfium2*') -Recurse | Measure-Object Length -Sum).Sum) bytes"
           # ملفات مش بتشتغل وقت التشغيل: ترويسات ومكتبات ثابتة ووصفات أنواع
           $dead = Get-ChildItem $p -Recurse -File -ErrorAction SilentlyContinue | Where-Object {
             # .pyi ممنوعة من الحذف: lazy_loader بيقراها وقت الاستيراد ويرمي
@@ -205,8 +187,17 @@ jobs:
         shell: pwsh
         run: |
           $exe = "$env:RUNNER_TEMP\alfareed-setup.exe"
+          $ir = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          Remove-Item $ir -Recurse -Force -ErrorAction SilentlyContinue
           $sw = [System.Diagnostics.Stopwatch]::StartNew()
           $ip = Start-Process -FilePath $exe -ArgumentList "/S" -PassThru
+          $tDat = $null; $tExt = $null
+          while (-not $ip.HasExited) {
+            Start-Sleep -Milliseconds 100
+            if (-not $tDat -and (Test-Path (Join-Path $ir 'data.dat'))) { $tDat = [math]::Round($sw.Elapsed.TotalSeconds,1) }
+            if (-not $tExt -and (Test-Path (Join-Path $ir 'alfareed.pyw'))) { $tExt = [math]::Round($sw.Elapsed.TotalSeconds,1) }
+            if ($sw.Elapsed.TotalSeconds -gt 300) { break }
+          }
           if (-not $ip.WaitForExit(300000)) {
             $ip.Kill()
             "TIMEOUT after 300 s"
@@ -219,13 +210,16 @@ jobs:
           }
           $sw.Stop()
           "installer exit: $($ip.ExitCode) | seconds: $([math]::Round($sw.Elapsed.TotalSeconds,1))"
+          "phase: data.dat on disk at $tDat s | files extracted at $tExt s"
           Start-Sleep -Seconds 3
-          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          $root = $ir
           if (-not (Test-Path (Join-Path $root 'python\pythonw.exe'))) { throw 'install did not produce the app' }
-          "ocr dir: $((Get-ChildItem (Join-Path $root 'bin\ocr') | Measure-Object).Count) files"
-          "engine exe: $(Test-Path (Join-Path $root 'bin\ocr\3f9a1c7d5b2e8046af31c9d2e7b45a18.exe'))"
+          "ocr dir present: $(Test-Path (Join-Path $root 'bin\ocr'))"
+          "pdfium present: $(Test-Path (Join-Path $root 'python\Lib\site-packages\pypdfium2'))"
+          "pillow present: $(Test-Path (Join-Path $root 'python\Lib\site-packages\PIL'))"
           "bin tools: $(Test-Path (Join-Path $root 'bin\8d41c0b6e29f7a53d1c86b04f9a2e715.exe')) $(Test-Path (Join-Path $root 'bin\c57e2a90b13d8f46e0a4c9b7d2165f83.exe'))"
-          "pdfium: $(Test-Path (Join-Path $root 'python\Lib\site-packages\pypdfium2'))"
+          if (Test-Path (Join-Path $root 'bin\ocr')) { throw 'ocr engine still installed' }
+          if (Test-Path (Join-Path $root 'python\Lib\site-packages\pypdfium2')) { throw 'pypdfium2 still installed' }"
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 5
           $data = Join-Path $env:LOCALAPPDATA 'الفريد'

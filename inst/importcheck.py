@@ -3,8 +3,8 @@
 import importlib
 import sys
 
-MODS = ["Crypto", "PIL", "certifi", "faster_whisper", "numpy", "onnxruntime",
-        "pymss", "pypdf", "pypdfium2", "torch", "tqdm", "wx", "librosa",
+MODS = ["Crypto", "certifi", "faster_whisper", "numpy", "onnxruntime",
+        "pymss", "pypdf", "torch", "tqdm", "wx", "librosa",
         "soundfile", "ctranslate2", "av", "numba", "scipy", "sklearn",
         "sympy", "llvmlite", "tokenizers", "huggingface_hub"]
 

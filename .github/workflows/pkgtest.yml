@@ -1,0 +1,72 @@
+name: pkgtest
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-pkg.txt'
+jobs:
+  test:
+    runs-on: windows-latest
+    env:
+      ALFAREED_NO_BOT: "1"
+      ALFAREED_TEST_DEVICE: "1"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install 1.2.3
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $rel = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.2.3"
+          $a = $rel.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url
+          "1.2.3 setup bytes: $((Get-Item "$env:RUNNER_TEMP\old.exe").Length)"
+          $ip = Start-Process -FilePath "$env:RUNNER_TEMP\old.exe" -ArgumentList "/S" -PassThru
+          $ip.WaitForExit(1800000) | Out-Null
+          "1.2.3 install exit: $($ip.ExitCode)"
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          if (-not (Test-Path (Join-Path $root 'python\python.exe'))) { throw '1.2.3 install failed' }
+          "installed files: $((Get-ChildItem $root -Recurse -File -Force | Measure-Object).Count)"
+          python -m pip install -q zstandard pycryptodome
+
+      - name: Get the 1.2.4 payload
+        shell: pwsh
+        run: |
+          curl.exe -sSL -o "$env:RUNNER_TEMP\new.exe" "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.2.4/alfareed-setup.exe"
+          "1.2.4 setup bytes: $((Get-Item "$env:RUNNER_TEMP\new.exe").Length)"
+          python inst\extractpayload.py "$env:RUNNER_TEMP\new.exe" "$env:RUNNER_TEMP\payload124"
+          "payload files on disk: $((Get-ChildItem "$env:RUNNER_TEMP\payload124" -Recurse -File -Force | Measure-Object).Count)"
+
+      - name: Build the file package
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          python inst\mkpkg.py $root "$env:RUNNER_TEMP\payload124" "$env:RUNNER_TEMP\files.zip"
+          if (-not (Test-Path "$env:RUNNER_TEMP\files.zip")) { throw 'package not built' }
+
+      - name: Apply with the app's own updater
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          Copy-Item inst\alfboot.py "$env:RUNNER_TEMP\alfboot.py" -Force
+          & (Join-Path $root 'python\python.exe') inst\applypkg.py $root "$env:RUNNER_TEMP\files.zip" $env:RUNNER_TEMP
+          "apply exit: $LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { throw 'apply_package failed' }
+
+      - name: Verify the updated tree and boot
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+          python inst\verifypkg.py $root "$env:RUNNER_TEMP\payload124"
+          $data = Join-Path $env:LOCALAPPDATA 'الفريد'
+          Remove-Item (Join-Path $data 'alfareed.log') -Force -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru
+          Start-Sleep -Seconds 35
+          $log = Join-Path $data 'alfareed.log'
+          Get-Content $log -Tail 8
+          $line = Select-String -Path $log -Pattern 'بدء التشغيل' | Select-Object -Last 1
+          "--- boot line: $line"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue

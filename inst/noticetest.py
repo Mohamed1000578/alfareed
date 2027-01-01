@@ -22,7 +22,7 @@ class Fake:
 
 res = {'ok': True, 'cursor': 7, 'items': [{'text': 'إشعار تجريبي أول'},
                                           {'text': 'إشعار تجريبي ثانٍ'}]}
-ui.AppFrame._got_inbox(Fake(), res)
+ui.MainFrame._got_inbox(Fake(), res)
 print('spoken:', said)
 if not said:
     print('FAIL: nothing announced')

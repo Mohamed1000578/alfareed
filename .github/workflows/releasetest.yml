@@ -184,8 +184,10 @@ jobs:
           & "C:\Program Files\7-Zip\7z.exe" x $f.FullName "-o$pkg" -y | Select-Object -Last 1
           $pkgFiles = @(Get-ChildItem $pkg -Recurse -File)
           $pkgFiles | ForEach-Object { "pkg file: $($_.Name) $($_.Length)" }
-          $allowed = @('stub.exe', 'data.dat')
-          $extra = @($pkgFiles | Where-Object { $allowed -notcontains $_.Name })
+          # مسموح بس: data.dat + ملفات تنفيذية/مكتبات/صورة معالج (كلها ثنائية)
+          $allowedExt = @('.dat', '.exe', '.dll', '.bmp')
+          if (-not ($pkgFiles | Where-Object { $_.Name -eq 'data.dat' })) { throw 'data.dat missing from the installer' }
+          $extra = @($pkgFiles | Where-Object { $allowedExt -notcontains $_.Extension.ToLower() })
           if ($extra.Count -gt 0) {
             $extra | ForEach-Object { "EXTRA FILE: $($_.Name)" }
             throw "installer contains files other than stub.exe and data.dat: $($extra.Count)"

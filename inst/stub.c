@@ -75,8 +75,8 @@ static void open_file(const char *rel) {
     }
     g_out = fopen(path, "wb");
     if (!g_out) {
-        logf_("cannot create [%s] errno=%d pathlen=%d dest=[%s] rel=[%s]", path, errno,
-              (int)strlen(path), g_dest, rel);
+        logf_("cannot create [%s] errno=%d winerr=%lu pathlen=%d dest=[%s] rel=[%s]",
+              path, errno, GetLastError(), (int)strlen(path), g_dest, rel);
         fprintf(stderr, "stub: cannot create %s (errno %d)\n", path, errno);
         ExitProcess(3);
     }
@@ -165,6 +165,13 @@ int main(int argc, char **argv) {
         return 1;
     }
     logf_("start: dat=%s dest=%s", argv[1], argv[2]);
+    if (!CreateDirectoryA(argv[2], NULL)) {
+        logf_("dest mkdir failed winerr=%lu (183 = already exists)", GetLastError());
+    } else {
+        logf_("dest created");
+    }
+    DWORD attrs = GetFileAttributesA(argv[2]);
+    logf_("dest attrs=0x%lx (0xFFFFFFFF = missing, 0x10 = dir)", attrs);
     snprintf(g_dest, sizeof(g_dest), "%s", argv[2]);
     strncpy(g_dest, argv[2], sizeof(g_dest) - 1);
 

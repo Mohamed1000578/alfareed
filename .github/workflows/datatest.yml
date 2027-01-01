@@ -62,7 +62,9 @@ jobs:
           New-Item -ItemType Directory "$env:RUNNER_TEMP\stub-dir" -Force | Out-Null
           Copy-Item "$env:RUNNER_TEMP\stub.exe","$env:RUNNER_TEMP\data.dat" "$env:RUNNER_TEMP\stub-dir\" -Force
           Remove-Item 'C:\ds-out' -Recurse -Force -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory 'C:\ds-out' | Out-Null
+          New-Item -ItemType Directory 'C:\ds-out' -Force | Out-Null
+          "dest exists: $(Test-Path 'C:\ds-out') | acl: $((Get-Acl 'C:\ds-out').Owner)"
+          try { [IO.File]::WriteAllText('C:\ds-out\probe.txt', 'x'); "probe write: ok"; Remove-Item 'C:\ds-out\probe.txt' } catch { "probe write failed: $($_.Exception.Message)" }
           $sw = [Diagnostics.Stopwatch]::StartNew()
           Push-Location "$env:RUNNER_TEMP\stub-dir"
           & ".\stub.exe" ".\data.dat" 'C:\ds-out' 2>&1 | ForEach-Object { "stub> $_" }

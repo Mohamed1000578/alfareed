@@ -1,0 +1,87 @@
+name: datatest
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-datatest.txt'
+permissions:
+  contents: read
+jobs:
+  data:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      ALFAREED_NO_BOT: "1"
+      ALFAREED_TEST_DEVICE: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install current build as payload source
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.2.4-test1/alfareed-setup.exe"
+          curl.exe -sSL -o "$env:RUNNER_TEMP\setup.exe" $url
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S", "/D=C:\ds-src" -PassThru
+          if (-not $p.WaitForExit(1800000)) { $p.Kill(); throw 'install timeout' }
+          "install exit: $($p.ExitCode) | files: $((Get-ChildItem 'C:\ds-src' -Recurse -File -Force | Measure-Object).Count)"
+          Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      - name: Get zstd (exe for packing, source for the stub)
+        shell: pwsh
+        run: |
+          curl.exe -sSL -o "$env:RUNNER_TEMP\zstd.zip" "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-v1.5.7-win64.zip"
+          Expand-Archive "$env:RUNNER_TEMP\zstd.zip" -DestinationPath "$env:RUNNER_TEMP\zstd" -Force
+          Get-ChildItem "$env:RUNNER_TEMP\zstd" -Recurse -Filter zstd.exe | ForEach-Object { Copy-Item $_.FullName $env:RUNNER_TEMP -Force; "exe $($_.Length)" }
+          curl.exe -sSL -o "$env:RUNNER_TEMP\zstd-src.tar.gz" "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz"
+          & tar.exe -xzf "$env:RUNNER_TEMP\zstd-src.tar.gz" -C $env:RUNNER_TEMP
+          "zstd source: $((Get-ChildItem "$env:RUNNER_TEMP\zstd-1.5.7\lib\decompress\*.c" | Measure-Object).Count) files"
+      - name: Build data.dat
+        shell: pwsh
+        run: |
+          & 'C:\ds-src\python\python.exe' (Join-Path $env:GITHUB_WORKSPACE 'inst\mkdata.py') 'C:\ds-src' "$env:RUNNER_TEMP\data.dat" "$env:RUNNER_TEMP\zstd.exe" "$env:RUNNER_TEMP\work"
+      - name: Verify with the reference reader
+        shell: pwsh
+        run: |
+          Remove-Item 'C:\ds-ref' -Recurse -Force -ErrorAction SilentlyContinue
+          & 'C:\ds-src\python\python.exe' (Join-Path $env:GITHUB_WORKSPACE 'inst\unpack.py') "$env:RUNNER_TEMP\data.dat" 'C:\ds-ref' "$env:RUNNER_TEMP\zstd.exe"
+          "ref files: $((Get-ChildItem 'C:\ds-ref' -Recurse -File -Force | Measure-Object).Count)"
+      - name: Compile the stub
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          "VS: $vs"
+          $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'inst\stub.c') "$env:RUNNER_TEMP\stub.c" -Force
+          cmd /c "`"$vcvars`" >nul && cd /d $env:RUNNER_TEMP && cl /nologo /O2 /W3 /I zstd-1.5.7\lib stub.c zstd-1.5.7\lib\common\*.c zstd-1.5.7\lib\decompress\*.c /link bcrypt.lib /OUT:stub.exe"
+          if (-not (Test-Path "$env:RUNNER_TEMP\stub.exe")) { throw 'stub build failed' }
+          "stub bytes: $((Get-Item "$env:RUNNER_TEMP\stub.exe").Length)"
+      - name: Extract with the stub and compare
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\stub-dir" -Force | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\stub.exe","$env:RUNNER_TEMP\data.dat" "$env:RUNNER_TEMP\stub-dir\" -Force
+          $outDir = "$env:RUNNER_TEMP\الفريد تيست"
+          Remove-Item $outDir -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory $outDir -Force | Out-Null
+          "dest: $outDir | exists: $(Test-Path $outDir)" 
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          Push-Location "$env:RUNNER_TEMP\stub-dir"
+          & ".\stub.exe" ".\data.dat" $outDir 2>&1 | ForEach-Object { "stub> $_" }
+          $code = $LASTEXITCODE
+          Pop-Location
+          $sw.Stop()
+          if (Test-Path "$env:RUNNER_TEMP\stub-dir\stub.log") { Get-Content "$env:RUNNER_TEMP\stub-dir\stub.log" | ForEach-Object { "log> $_" } }
+          "stub exit code: $code"
+          "stub exit: $LASTEXITCODE | seconds: $([math]::Round($sw.Elapsed.TotalSeconds,2))"
+          $src = (Get-ChildItem 'C:\ds-src' -Recurse -File -Force | Measure-Object).Count
+          $out = (Get-ChildItem $outDir -Recurse -File -Force | Measure-Object).Count
+          "src files: $src | out files: $out"
+          $bad = 0
+          Get-ChildItem 'C:\ds-src' -Recurse -File -Force | ForEach-Object {
+            $rel = $_.FullName.Substring('C:\ds-src'.Length + 1)
+            $t = Join-Path $outDir $rel
+            if (-not (Test-Path $t)) { $bad++; "MISSING $rel" }
+            elseif ((Get-Item $t).Length -ne $_.Length) { $bad++; "SIZE $rel" }
+          }
+          "mismatches: $bad"

@@ -156,9 +156,10 @@ jobs:
           $list.Add('File "' + $env:RUNNER_TEMP + '\data.dat"')
           $list.Add('SetCompress auto')
           $list.Add('DetailPrint "فك ملفات البرنامج"')
-          $list.Add("nsExec::ExecToLog '`"`$INSTDIR\stub.exe`" `"`$INSTDIR\data.dat`" `"`$INSTDIR`"'")
+          $list.Add("nsExec::Exec '`"`$INSTDIR\stub.exe`" `"`$INSTDIR\data.dat`" `"`$INSTDIR`"'")
           $list.Add('Pop $0')
           $list.Add('StrCmp $0 "0" alfd_extract_ok')
+          $list.Add('IfSilent +2')
           $list.Add('  MessageBox MB_ICONSTOP "تعذر فك ملفات البرنامج."')
           $list.Add('  Abort')
           $list.Add('alfd_extract_ok:')
@@ -206,7 +207,16 @@ jobs:
           $exe = "$env:RUNNER_TEMP\alfareed-setup.exe"
           $sw = [System.Diagnostics.Stopwatch]::StartNew()
           $ip = Start-Process -FilePath $exe -ArgumentList "/S" -PassThru
-          if (-not $ip.WaitForExit(1800000)) { $ip.Kill(); throw 'installer did not finish' }
+          if (-not $ip.WaitForExit(300000)) {
+            $ip.Kill()
+            "TIMEOUT after 300 s"
+            "processes: $((Get-Process | Where-Object { $_.ProcessName -match 'stub|alfareed|setup' } | ForEach-Object { $_.ProcessName }) -join ',')"
+            $ir = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'
+            "installdir exists: $(Test-Path $ir)"
+            if (Test-Path $ir) { "installdir files: $((Get-ChildItem $ir -Recurse -File -Force | Measure-Object).Count)"; "leftover: $((Get-ChildItem $ir -File | ForEach-Object { $_.Name }) -join ',')" }
+            if (Test-Path (Join-Path $ir 'stub.log')) { "--- stub.log"; Get-Content (Join-Path $ir 'stub.log') }
+            throw 'installer did not finish'
+          }
           $sw.Stop()
           "installer exit: $($ip.ExitCode) | seconds: $([math]::Round($sw.Elapsed.TotalSeconds,1))"
           Start-Sleep -Seconds 3

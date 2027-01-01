@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wchar.h>
 
 #include "zstd.h"
 
@@ -20,6 +21,7 @@ static const unsigned char SECRET[] =
     "alfareed-data-v1|7f3a|q9|inner|w2z|r8|moh|ayed|klf|31|nd|cb|ult";
 
 static char g_dest[MAX_PATH * 2];
+static wchar_t g_destw[MAX_PATH * 2];
 static HANDLE g_out = INVALID_HANDLE_VALUE;
 static unsigned long long g_left;
 static unsigned long long g_count;
@@ -48,59 +50,48 @@ static void die(const char *m) {
     ExitProcess(2);
 }
 
-static void mkdirs(const char *rel) {
-    char buf[MAX_PATH * 2];
+static void mkdirs(const wchar_t *rel) {
+    wchar_t buf[MAX_PATH * 2];
     if (!rel || !*rel) {
-        CreateDirectoryA(g_dest, NULL);
+        CreateDirectoryW(g_destw, NULL);
         return;
     }
-    snprintf(buf, sizeof(buf), "%s\\%s", g_dest, rel);
-    for (char *p = buf + strlen(g_dest) + 1; *p; ++p) {
-        if (*p == '/' || *p == '\\') {
-            char save = *p;
+    _snwprintf(buf, MAX_PATH * 2, L"%s\\%s", g_destw, rel);
+    buf[MAX_PATH * 2 - 1] = 0;
+    for (wchar_t *p = buf + wcslen(g_destw) + 1; *p; ++p) {
+        if (*p == L'/' || *p == L'\\') {
+            wchar_t save = *p;
             *p = 0;
-            CreateDirectoryA(buf, NULL);
+            CreateDirectoryW(buf, NULL);
             *p = save;
         }
     }
-    CreateDirectoryA(buf, NULL);
+    CreateDirectoryW(buf, NULL);
 }
 
 static void open_file(const char *rel) {
-    char path[MAX_PATH * 2];
-    char dir[MAX_PATH * 2];
-    size_t base = strlen(g_dest);
-    snprintf(path, sizeof(path), "%s\\%s", g_dest, rel);
-    for (char *q = path + base; *q; ++q) if (*q == '/') *q = '\\';
-    dir[0] = 0;
-    if (strlen(path) > base + 1) {
-        snprintf(dir, sizeof(dir), "%s", path + base + 1);
-        char *slash = strrchr(dir, '\\');
-        if (slash) *slash = 0; else dir[0] = 0;
-    }
-    mkdirs(dir);
+    wchar_t wrel[MAX_PATH * 2];
     wchar_t wpath[MAX_PATH * 2];
-    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, MAX_PATH * 2)) die("utf8 path");
+    wchar_t wdir[MAX_PATH * 2];
+    if (!MultiByteToWideChar(CP_UTF8, 0, rel, -1, wrel, MAX_PATH * 2)) die("utf8 name");
+    size_t base = wcslen(g_destw);
+    _snwprintf(wpath, MAX_PATH * 2, L"%s\\%s", g_destw, wrel);
+    wpath[MAX_PATH * 2 - 1] = 0;
+    for (wchar_t *q = wpath + base; *q; ++q) if (*q == L'/') *q = L'\\';
+    wdir[0] = 0;
+    if (wcslen(wpath) > base + 1) {
+        wcscpy(wdir, wpath + base + 1);
+        wchar_t *slash = wcsrchr(wdir, L'\\');
+        if (slash) *slash = 0; else wdir[0] = 0;
+    }
+    mkdirs(wdir);
     g_out = CreateFileW(wpath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (g_out == INVALID_HANDLE_VALUE) {
-        DWORD e1 = GetLastError();
-        DWORD attr = GetFileAttributesW(wpath);
-        logf_("CreateFileW failed winerr=%lu len=%d wlen=%d attr=%ld aerr=%lu path=[%s]",
-              e1, (int)strlen(path), (int)wcslen(wpath), (long)attr,
-              attr == INVALID_FILE_ATTRIBUTES ? GetLastError() : 0UL, path);
-        HANDLE h2 = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-        if (h2 != INVALID_HANDLE_VALUE) {
-            logf_("retry CreateFileA ok, using it");
-            g_out = h2;
-        } else {
-            DWORD e2 = GetLastError();
-            HANDLE h3 = CreateFileA(path, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-            DWORD e3 = (h3 == INVALID_HANDLE_VALUE) ? GetLastError() : 0;
-            if (h3 != INVALID_HANDLE_VALUE) CloseHandle(h3);
-            logf_("retry CreateFileA err=%lu | OPEN_ALWAYS share0 err=%lu", e2, e3);
-            fprintf(stderr, "stub: cannot create %s (winerr %lu)\n", path, e1);
-            ExitProcess(3);
-        }
+        char u8[MAX_PATH * 4];
+        WideCharToMultiByte(CP_UTF8, 0, wpath, -1, u8, sizeof(u8), NULL, NULL);
+        logf_("CreateFileW failed winerr=%lu path=[%s]", GetLastError(), u8);
+        fprintf(stderr, "stub: cannot create %s (winerr %lu)\n", u8, GetLastError());
+        ExitProcess(3);
     }
     if (g_total_files < 3) logf_("entry %llu name=[%s] size=%llu", g_total_files, rel, g_left);
 }
@@ -184,23 +175,23 @@ static void sha256(const unsigned char *a, size_t alen, const unsigned char *b, 
     free(obj);
 }
 
-int main(int argc, char **argv) {
+int wmain(int argc, wchar_t **argv) {
     if (argc < 3) {
         fprintf(stderr, "usage: stub <data.dat> <dest>\n");
         return 1;
     }
-    logf_("start: dat=%s dest=%s", argv[1], argv[2]);
-    if (!CreateDirectoryA(argv[2], NULL)) {
+    wcscpy(g_destw, argv[2]);
+    WideCharToMultiByte(CP_UTF8, 0, argv[2], -1, g_dest, sizeof(g_dest), NULL, NULL);
+    logf_("start: dest=%s", g_dest);
+    if (!CreateDirectoryW(g_destw, NULL)) {
         logf_("dest mkdir failed winerr=%lu (183 = already exists)", GetLastError());
     } else {
         logf_("dest created");
     }
-    DWORD attrs = GetFileAttributesA(argv[2]);
+    DWORD attrs = GetFileAttributesW(g_destw);
     logf_("dest attrs=0x%lx (0xFFFFFFFF = missing, 0x10 = dir)", attrs);
-    snprintf(g_dest, sizeof(g_dest), "%s", argv[2]);
-    strncpy(g_dest, argv[2], sizeof(g_dest) - 1);
 
-    FILE *f = fopen(argv[1], "rb");
+    FILE *f = _wfopen(argv[1], L"rb");
     if (!f) die("cannot open data.dat");
     fseek(f, 0, SEEK_END);
     logf_("data.dat size %ld", ftell(f));

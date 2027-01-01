@@ -61,7 +61,7 @@ jobs:
         run: |
           New-Item -ItemType Directory "$env:RUNNER_TEMP\stub-dir" -Force | Out-Null
           Copy-Item "$env:RUNNER_TEMP\stub.exe","$env:RUNNER_TEMP\data.dat" "$env:RUNNER_TEMP\stub-dir\" -Force
-          $outDir = "$env:RUNNER_TEMP\ds-out"
+          $outDir = "$env:RUNNER_TEMP\الفريد تيست"
           Remove-Item $outDir -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory $outDir -Force | Out-Null
           "dest: $outDir | exists: $(Test-Path $outDir)" 

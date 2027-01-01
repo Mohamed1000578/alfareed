@@ -209,11 +209,13 @@ jobs:
           Remove-Item $ir -Recurse -Force -ErrorAction SilentlyContinue
           $sw = [System.Diagnostics.Stopwatch]::StartNew()
           $ip = Start-Process -FilePath $exe -ArgumentList "/S" -PassThru
-          $tDat = $null; $tExt = $null
+          $tDat = $null; $tExt = $null; $tStub = $null; $tApp = $null
           while (-not $ip.HasExited) {
             Start-Sleep -Milliseconds 100
             if (-not $tDat -and (Test-Path (Join-Path $ir 'data.dat'))) { $tDat = [math]::Round($sw.Elapsed.TotalSeconds,1) }
             if (-not $tExt -and (Test-Path (Join-Path $ir 'alfareed.pyw'))) { $tExt = [math]::Round($sw.Elapsed.TotalSeconds,1) }
+            if ($tExt -and -not $tStub -and -not (Test-Path (Join-Path $ir 'stub.exe'))) { $tStub = [math]::Round($sw.Elapsed.TotalSeconds,1) }
+            if (-not $tApp -and (Get-Process pythonw -ErrorAction SilentlyContinue)) { $tApp = [math]::Round($sw.Elapsed.TotalSeconds,1) }
             if ($sw.Elapsed.TotalSeconds -gt 300) { break }
           }
           if (-not $ip.WaitForExit(300000)) {
@@ -228,7 +230,10 @@ jobs:
           }
           $sw.Stop()
           "installer exit: $($ip.ExitCode) | seconds: $([math]::Round($sw.Elapsed.TotalSeconds,1))"
-          "phase: data.dat on disk at $tDat s | files extracted at $tExt s"
+          "phase: first file $tExt s | stub gone $tStub s | app started $tApp s"
+          $tw = [System.Diagnostics.Stopwatch]::StartNew()
+          $null = (Get-ChildItem $ir -Recurse -File -Force | Measure-Object Length -Sum)
+          "size walk over the installed tree: $([math]::Round($tw.Elapsed.TotalSeconds,1)) s"
           Start-Sleep -Seconds 3
           $root = $ir
           if (-not (Test-Path (Join-Path $root 'python\pythonw.exe'))) { throw 'install did not produce the app' }

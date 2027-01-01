@@ -1,6 +1,7 @@
 /* data.dat extractor: AES-256-GCM chunks + zstd stream + simple index.
    Usage: stub.exe <data.dat> <dest-dir>
    zstd.dll must sit next to the exe. */
+#define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
 #include <bcrypt.h>
 #include <stdint.h>
@@ -8,23 +9,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "zstd.h"
+
 #pragma comment(lib, "bcrypt.lib")
 
 #define MAGIC "ALFDATA1"
 static const unsigned char SECRET[] =
     "alfareed-data-v1|7f3a|q9|inner|w2z|r8|moh|ayed|klf|31|nd|cb|ult";
-
-typedef void ZSTD_DCtx;
-typedef ZSTD_DCtx *(*fn_create)(void);
-typedef size_t (*fn_free)(ZSTD_DCtx *);
-typedef size_t (*fn_stream)(ZSTD_DCtx *, void *, size_t *, const void *, size_t *);
-typedef unsigned (*fn_iserr)(size_t);
-typedef unsigned (*fn_iserr2)(void);
-
-static fn_create z_create;
-static fn_free z_free;
-static fn_stream z_stream;
-static fn_iserr z_iserr;
 
 static char g_dest[MAX_PATH * 2];
 static FILE *g_out;
@@ -156,14 +147,6 @@ int main(int argc, char **argv) {
     snprintf(g_dest, sizeof(g_dest), "%s", argv[2]);
     strncpy(g_dest, argv[2], sizeof(g_dest) - 1);
 
-    HMODULE zd = LoadLibraryA("zstd.dll");
-    if (!zd) die("zstd.dll missing");
-    z_create = (fn_create)GetProcAddress(zd, "ZSTD_createDStream");
-    z_free = (fn_free)GetProcAddress(zd, "ZSTD_freeDStream");
-    z_stream = (fn_stream)GetProcAddress(zd, "ZSTD_decompressStream");
-    z_iserr = (fn_iserr)GetProcAddress(zd, "ZSTD_isError");
-    if (!z_create || !z_free || !z_stream || !z_iserr) die("zstd exports");
-
     FILE *f = fopen(argv[1], "rb");
     if (!f) die("cannot open data.dat");
     unsigned char head[64];
@@ -200,7 +183,7 @@ int main(int argc, char **argv) {
     if (cb > sizeof(objbuf)) die("aes obj");
     if (BCryptGenerateSymmetricKey(alg, &kh, objbuf, cb, key, 32, 0) < 0) die("aes key");
 
-    ZSTD_DCtx *z = z_create();
+    ZSTD_DStream *z = ZSTD_createDStream();
     unsigned char *inbuf = (unsigned char *)malloc(chunk + 64);
     unsigned char *outbuf = (unsigned char *)malloc(1 << 20);
     if (!inbuf || !outbuf) die("oom");
@@ -223,14 +206,20 @@ int main(int argc, char **argv) {
         ULONG done = 0;
         NTSTATUS st = BCryptDecrypt(kh, inbuf, (ULONG)(clen - 16), &ai, NULL, 0, inbuf, (ULONG)(clen - 16), &done, 0);
         if (st < 0) die("aes decrypt");
+        ZSTD_outBuffer outst;
+        outst.dst = outbuf;
+        outst.size = 1 << 20;
+        outst.pos = 0;
         size_t inpos = 0;
         size_t avail = done;
         while (inpos < avail) {
             size_t outpos = 0;
+            outst.pos = 0;
             size_t insz = avail - inpos;
-            size_t r = z_stream(z, outbuf, &outpos, inbuf + inpos, &insz);
-            if (z_iserr(r)) die("zstd");
+            size_t r = ZSTD_decompressStream(z, &outst, inbuf + inpos, &insz);
+            if (ZSTD_isError(r)) die("zstd");
             inpos += insz;
+            outpos = outst.pos;
             if (outpos) feed(outbuf, outpos);
             if (insz == 0 && outpos == 0) break;
         }

@@ -206,22 +206,19 @@ int main(int argc, char **argv) {
         ULONG done = 0;
         NTSTATUS st = BCryptDecrypt(kh, inbuf, (ULONG)(clen - 16), &ai, NULL, 0, inbuf, (ULONG)(clen - 16), &done, 0);
         if (st < 0) die("aes decrypt");
-        ZSTD_outBuffer outst;
-        outst.dst = outbuf;
-        outst.size = 1 << 20;
-        outst.pos = 0;
-        size_t inpos = 0;
-        size_t avail = done;
-        while (inpos < avail) {
-            size_t outpos = 0;
+        ZSTD_inBuffer inst;
+        inst.src = inbuf;
+        inst.size = done;
+        inst.pos = 0;
+        while (inst.pos < inst.size) {
+            ZSTD_outBuffer outst;
+            outst.dst = outbuf;
+            outst.size = 1 << 20;
             outst.pos = 0;
-            size_t insz = avail - inpos;
-            size_t r = ZSTD_decompressStream(z, &outst, inbuf + inpos, &insz);
+            size_t r = ZSTD_decompressStream(z, &outst, &inst);
             if (ZSTD_isError(r)) die("zstd");
-            inpos += insz;
-            outpos = outst.pos;
-            if (outpos) feed(outbuf, outpos);
-            if (insz == 0 && outpos == 0) break;
+            if (outst.pos) feed(outbuf, outst.pos);
+            if (inst.pos == 0 && outst.pos == 0) break;
         }
     }
     fclose(f);

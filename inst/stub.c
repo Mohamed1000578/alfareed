@@ -71,6 +71,7 @@ static void open_file(const char *rel) {
     char dir[MAX_PATH * 2];
     size_t base = strlen(g_dest);
     snprintf(path, sizeof(path), "%s\\%s", g_dest, rel);
+    for (char *q = path + base; *q; ++q) if (*q == '/') *q = '\\';
     dir[0] = 0;
     if (strlen(path) > base + 1) {
         snprintf(dir, sizeof(dir), "%s", path + base + 1);
@@ -249,6 +250,9 @@ int main(int argc, char **argv) {
     g_need = 4;
     g_got = 0;
 
+    LARGE_INTEGER fq, t0, t1;
+    QueryPerformanceFrequency(&fq);
+    QueryPerformanceCounter(&t0);
     for (unsigned long long i = 0; i < nchunks; ++i) {
         if (i == 0 || i + 1 == nchunks) logf_("chunk %llu", i);
         fseek(f, base + (long)tab[i].off, SEEK_SET);
@@ -280,8 +284,11 @@ int main(int argc, char **argv) {
             if (inst.pos == 0 && outst.pos == 0) break;
         }
     }
+    QueryPerformanceCounter(&t1);
+    double secs = (double)(t1.QuadPart - t0.QuadPart) / (double)fq.QuadPart;
     fclose(f);
-    logf_("done files=%llu bytes=%llu", g_total_files, g_total_bytes);
+    logf_("done files=%llu bytes=%llu extract_s=%.2f", g_total_files, g_total_bytes, secs);
+    printf("extract %.2f s\n", secs);
     printf("extracted %llu files, %llu bytes\n", g_total_files, g_total_bytes);
     return 0;
 }

@@ -237,7 +237,7 @@ jobs:
           "pillow present: $(Test-Path (Join-Path $root 'python\Lib\site-packages\PIL'))"
           "bin tools: $(Test-Path (Join-Path $root 'bin\8d41c0b6e29f7a53d1c86b04f9a2e715.exe')) $(Test-Path (Join-Path $root 'bin\c57e2a90b13d8f46e0a4c9b7d2165f83.exe'))"
           if (Test-Path (Join-Path $root 'bin\ocr')) { throw 'ocr engine still installed' }
-          if (Test-Path (Join-Path $root 'python\Lib\site-packages\pypdfium2')) { throw 'pypdfium2 still installed' }"
+          if (Test-Path (Join-Path $root 'python\Lib\site-packages\pypdfium2')) { throw 'pypdfium2 still installed' }
           Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 5
           $data = Join-Path $env:LOCALAPPDATA 'الفريد'

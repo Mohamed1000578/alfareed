@@ -4,6 +4,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
 #include <bcrypt.h>
+#include <errno.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -74,9 +75,12 @@ static void open_file(const char *rel) {
     }
     g_out = fopen(path, "wb");
     if (!g_out) {
-        fprintf(stderr, "stub: cannot create %s\n", path);
+        logf_("cannot create [%s] errno=%d pathlen=%d dest=[%s] rel=[%s]", path, errno,
+              (int)strlen(path), g_dest, rel);
+        fprintf(stderr, "stub: cannot create %s (errno %d)\n", path, errno);
         ExitProcess(3);
     }
+    if (g_total_files < 3) logf_("entry %llu name=[%s] size=%llu", g_total_files, rel, g_left);
 }
 
 static void feed(const unsigned char *p, size_t n) {

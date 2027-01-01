@@ -141,16 +141,18 @@ static void sha256(const unsigned char *a, size_t alen, const unsigned char *b, 
     BCRYPT_ALG_HANDLE h = NULL;
     BCRYPT_HASH_HANDLE hh = NULL;
     DWORD cb = 0, got = 0;
-    unsigned char obj[1024];
+    unsigned char *obj = (unsigned char *)malloc(cb ? cb : 1024);
     if (BCryptOpenAlgorithmProvider(&h, BCRYPT_SHA256_ALGORITHM, NULL, 0) < 0) die("sha open");
     if (BCryptGetProperty(h, BCRYPT_OBJECT_LENGTH, (PUCHAR)&cb, sizeof(cb), &got, 0) < 0) die("sha prop");
-    if (cb > sizeof(obj)) die("sha obj");
+    obj = (unsigned char *)realloc(obj, cb);
+    if (!obj) die("sha oom");
     if (BCryptCreateHash(h, &hh, obj, cb, NULL, 0, 0) < 0) die("sha create");
     BCryptHashData(hh, (PUCHAR)a, (ULONG)alen, 0);
     BCryptHashData(hh, (PUCHAR)b, (ULONG)blen, 0);
     BCryptFinishHash(hh, out, 32, 0);
     BCryptDestroyHash(hh);
     BCryptCloseAlgorithmProvider(h, 0);
+    free(obj);
 }
 
 int main(int argc, char **argv) {
@@ -195,12 +197,13 @@ int main(int argc, char **argv) {
     BCRYPT_ALG_HANDLE alg = NULL;
     BCRYPT_KEY_HANDLE kh = NULL;
     DWORD cb = 0, got = 0;
-    unsigned char objbuf[1024];
+    unsigned char *objbuf = NULL;
     if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_AES_ALGORITHM, NULL, 0) < 0) die("aes open");
     if (BCryptSetProperty(alg, BCRYPT_CHAINING_MODE, (PUCHAR)BCRYPT_CHAIN_MODE_GCM,
                           sizeof(BCRYPT_CHAIN_MODE_GCM), 0) < 0) die("aes gcm");
     if (BCryptGetProperty(alg, BCRYPT_OBJECT_LENGTH, (PUCHAR)&cb, sizeof(cb), &got, 0) < 0) die("aes prop");
-    if (cb > sizeof(objbuf)) die("aes obj");
+    objbuf = (unsigned char *)malloc(cb);
+    if (!objbuf) die("aes oom");
     if (BCryptGenerateSymmetricKey(alg, &kh, objbuf, cb, key, 32, 0) < 0) die("aes key");
 
     ZSTD_DStream *z = ZSTD_createDStream();

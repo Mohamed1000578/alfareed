@@ -123,20 +123,49 @@ jobs:
           $av = Get-Content inst\appver.txt
           $ver = $av[0].Trim(); $ver4 = $av[1].Trim(); $verar = $av[2].Trim()
           "appver: $ver | $ver4 | $verar"
-          # قائمة ملفات بصيغة NSIS: أمر File لكل ملف، فشريط التثبيت بيتحرك مع الشغل الحقيقي
           $root = "$env:RUNNER_TEMP\payload"
-          $skip = @('manifest.txt', 'inst-list.txt')
-          $groups = Get-ChildItem $root -Recurse -File | Where-Object {
-            $_.Name -notin $skip -and $_.Extension -ne '.pyc' -and $_.FullName -notmatch '\\alf\\' -and $_.FullName -notmatch '__pycache__' -and $_.FullName -notmatch '\\\$PLUGINSDIR'
-          } | Group-Object DirectoryName
+
+          # بوابة الحزمة: المثبت نفسه ممنوع يحتوي أي ملف مقروء غير data.dat
+          # (الملفات اللي جوه data.dat مش "بره" الأرشيف)
+          # zstd للضغط وقت البناء فقط
+          curl.exe -sSL -o "$env:RUNNER_TEMP\zstd.zip" "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-v1.5.7-win64.zip"
+          Expand-Archive "$env:RUNNER_TEMP\zstd.zip" -DestinationPath "$env:RUNNER_TEMP\zstdx" -Force
+          $zx = (Get-ChildItem "$env:RUNNER_TEMP\zstdx" -Recurse -Filter zstd.exe | Select-Object -First 1).FullName
+          Copy-Item $zx "$env:RUNNER_TEMP\zstd.exe" -Force
+
+          # data.dat: كل حاجة في ملف واحد مشفر
+          $py = Join-Path $root 'python\python.exe'
+          & $py inst\mkdata.py $root "$env:RUNNER_TEMP\data.dat" "$env:RUNNER_TEMP\zstd.exe" "$env:RUNNER_TEMP\packwork"
+          if (-not (Test-Path "$env:RUNNER_TEMP\data.dat")) { throw 'data.dat not built' }
+          "data.dat bytes: $((Get-Item "$env:RUNNER_TEMP\data.dat").Length)"
+
+          # الستاب: يفك التشفير و zstd ويكتب الملفات
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+          curl.exe -sSL -o "$env:RUNNER_TEMP\zstd-src.tar.gz" "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz"
+          & tar.exe -xzf "$env:RUNNER_TEMP\zstd-src.tar.gz" -C $env:RUNNER_TEMP
+          Copy-Item inst\stub.c "$env:RUNNER_TEMP\inst-stub.c" -Force
+          cmd /c "`"$vcvars`" >nul && cd /d $env:RUNNER_TEMP && cl /nologo /O2 /W3 /I zstd-1.5.7\lib inst-stub.c zstd-1.5.7\lib\common\*.c zstd-1.5.7\lib\decompress\*.c /link bcrypt.lib /OUT:stub.exe"
+          if (-not (Test-Path "$env:RUNNER_TEMP\stub.exe")) { throw 'stub build failed' }
+          "stub bytes: $((Get-Item "$env:RUNNER_TEMP\stub.exe").Length)"
+
           $list = New-Object System.Collections.Generic.List[string]
-          foreach ($g in $groups) {
-            $rel = $g.Name.Substring($root.Length).TrimStart('\')
-            if ($rel) { $list.Add('SetOutPath "$INSTDIR\' + $rel + '"') } else { $list.Add('SetOutPath "$INSTDIR"') }
-            foreach ($f in $g.Group) { $list.Add('File "/oname=' + $f.Name + '" "' + $f.FullName + '"') }
-          }
+          $list.Add('SetOutPath "$INSTDIR"')
+          $list.Add('SetCompress off')
+          $list.Add('File "' + $env:RUNNER_TEMP + '\stub.exe"')
+          $list.Add('File "' + $env:RUNNER_TEMP + '\data.dat"')
+          $list.Add('SetCompress auto')
+          $list.Add('DetailPrint "فك ملفات البرنامج"')
+          $list.Add("nsExec::ExecToLog '`"`$INSTDIR\stub.exe`" `"`$INSTDIR\data.dat`" `"`$INSTDIR`"'")
+          $list.Add('Pop $0')
+          $list.Add('StrCmp $0 "0" alfd_extract_ok')
+          $list.Add('  MessageBox MB_ICONSTOP "تعذر فك ملفات البرنامج."')
+          $list.Add('  Abort')
+          $list.Add('alfd_extract_ok:')
+          $list.Add('Delete "$INSTDIR\stub.exe"')
+          $list.Add('Delete "$INSTDIR\data.dat"')
           [System.IO.File]::WriteAllLines("$env:RUNNER_TEMP\files.nsi", $list, (New-Object System.Text.UTF8Encoding($true)))
-          "file instructions: $(@($list | Where-Object { $_ -like 'File *' }).Count) | dirs: $($groups.Count)"
+          "file instructions: 2 | data.dat packed as one file"
           $nsi = Get-Content inst\build.nsi -Raw -Encoding UTF8
           $nsi = $nsi.Replace('__VER4__', $ver4)
           $nsi = $nsi.Replace('__VERAR__', $verar)
@@ -149,6 +178,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "makensis failed: $LASTEXITCODE" }
           $f = Get-Item "$env:RUNNER_TEMP\alfareed-setup.exe"
           "built bytes: $($f.Length)"
+          # بوابة: كل اللي جوه المثبت لازم يكون data.dat + الستاب فقط
+          $pkg = "$env:RUNNER_TEMP\pkgcheck"
+          Remove-Item $pkg -Recurse -Force -ErrorAction SilentlyContinue
+          & "C:\Program Files\7-Zip\7z.exe" x $f.FullName "-o$pkg" -y | Select-Object -Last 1
+          $pkgFiles = @(Get-ChildItem $pkg -Recurse -File)
+          $pkgFiles | ForEach-Object { "pkg file: $($_.Name) $($_.Length)" }
+          $allowed = @('stub.exe', 'data.dat')
+          $extra = @($pkgFiles | Where-Object { $allowed -notcontains $_.Name })
+          if ($extra.Count -gt 0) {
+            $extra | ForEach-Object { "EXTRA FILE: $($_.Name)" }
+            throw "installer contains files other than stub.exe and data.dat: $($extra.Count)"
+          }
+          "package gate: only stub.exe + data.dat"
+
           "sha256: $((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())"
           $vi = $f.VersionInfo
           "installer product version: $($vi.ProductVersion)"
@@ -203,6 +246,7 @@ jobs:
             ${{ runner.temp }}/code.zip
 
       - name: Create test release and upload
+        if: ${{ false }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

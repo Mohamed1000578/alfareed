@@ -63,8 +63,8 @@ static void mkdirs(const char *rel) {
 }
 
 static void probe_writes(void) {
-    const char *names[2] = { "__probe.tmp", "alfareed.pyw" };
-    for (int i = 0; i < 2; ++i) {
+    const char *names[1] = { "__probe.tmp" };
+    for (int i = 0; i < 1; ++i) {
         char p[MAX_PATH * 2];
         snprintf(p, sizeof(p), "%s\\%s", g_dest, names[i]);
         HANDLE h = CreateFileA(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -94,9 +94,24 @@ static void open_file(const char *rel) {
     if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, MAX_PATH * 2)) die("utf8 path");
     g_out = CreateFileW(wpath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (g_out == INVALID_HANDLE_VALUE) {
-        logf_("CreateFileW failed winerr=%lu path=[%s]", GetLastError(), path);
-        fprintf(stderr, "stub: cannot create %s (winerr %lu)\n", path, GetLastError());
-        ExitProcess(3);
+        DWORD e1 = GetLastError();
+        DWORD attr = GetFileAttributesW(wpath);
+        logf_("CreateFileW failed winerr=%lu len=%d wlen=%d attr=%ld aerr=%lu path=[%s]",
+              e1, (int)strlen(path), (int)wcslen(wpath), (long)attr,
+              attr == INVALID_FILE_ATTRIBUTES ? GetLastError() : 0UL, path);
+        HANDLE h2 = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h2 != INVALID_HANDLE_VALUE) {
+            logf_("retry CreateFileA ok, using it");
+            g_out = h2;
+        } else {
+            DWORD e2 = GetLastError();
+            HANDLE h3 = CreateFileA(path, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+            DWORD e3 = (h3 == INVALID_HANDLE_VALUE) ? GetLastError() : 0;
+            if (h3 != INVALID_HANDLE_VALUE) CloseHandle(h3);
+            logf_("retry CreateFileA err=%lu | OPEN_ALWAYS share0 err=%lu", e2, e3);
+            fprintf(stderr, "stub: cannot create %s (winerr %lu)\n", path, e1);
+            ExitProcess(3);
+        }
     }
     if (g_total_files < 3) logf_("entry %llu name=[%s] size=%llu", g_total_files, rel, g_left);
 }

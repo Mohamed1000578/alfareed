@@ -44,15 +44,14 @@ def main():
     os.makedirs(dest, exist_ok=True)
     with open(plain, 'rb') as f:
         n = struct.unpack('<I', f.read(4))[0]
-        entries = []
         for _ in range(n):
             ln = struct.unpack('<H', f.read(2))[0]
             rel = f.read(ln).decode('utf-8')
             size = struct.unpack('<Q', f.read(8))[0]
-            entries.append((rel, size))
-        for rel, size in entries:
             p = os.path.join(dest, rel.replace('/', os.sep))
-            os.makedirs(os.path.dirname(p), exist_ok=True)
+            d = os.path.dirname(p)
+            if d:
+                os.makedirs(d, exist_ok=True)
             left = size
             with open(p, 'wb') as o:
                 while left > 0:

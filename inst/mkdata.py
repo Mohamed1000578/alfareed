@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 """يبني data.dat: كل ملفات التثبيت في ملف واحد مشفّر.
 
-داخل الملف (بعد الفك): [u32 عدد الملفات] ثم لكل ملف [u16 طول الاسم][الاسم utf8][u64 الحجم]
-ثم بيانات الملفات متتابعة.
+داخل الملف (بعد الفك): [u32 عدد الملفات] ثم لكل ملف [u16 طول الاسم][الاسم utf8][u64 الحجم][بيانات الملف].
 الملف نفسه: رأس 64 بايت + جدول قطع + قطع مشفرة AES-256-GCM (zstd قبلها).
 """
 import hashlib
@@ -28,12 +27,11 @@ def build_payload(src, outp):
     entries.sort()
     with open(outp, 'wb') as o:
         o.write(struct.pack('<I', len(entries)))
-        for rel, size, _ in entries:
+        for rel, size, p in entries:
             b = rel.encode('utf-8')
             o.write(struct.pack('<H', len(b)))
             o.write(b)
             o.write(struct.pack('<Q', size))
-        for rel, size, p in entries:
             with open(p, 'rb') as f:
                 while True:
                     chunk = f.read(1 << 20)

@@ -1,10 +1,10 @@
 {
-  "version": "1.2.4",
-  "size": 537292669,
-  "sha256": "f3450c2a926aa39b0c2ce6a2813a759704062dc910902539b4881a77a9b44b9e",
-  "url": "https://github.com/Mohamed1000578/alfareed/releases/download/v1.2.4/alfareed-setup.exe",
+  "version": "1.2.5",
+  "size": 537314716,
+  "sha256": "2481afa8a88cafa442944485c4ab18fd259386e843a43f9c29762bf87e51ced9",
+  "url": "https://github.com/Mohamed1000578/alfareed/releases/download/v1.2.5/alfareed-setup.exe",
   "installer": {
-    "version": "1.2.4"
+    "version": "1.2.5"
   },
   "nvda": {
     "name": "nvdaControllerClient64.dll",

@@ -1,0 +1,15 @@
+﻿2026-12-31T18:33:32.3622694Z ##[group]Run python -c "import zipfile; z=zipfile.ZipFile(r'$env:RUNNER_TEMP\code.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9); z.write(r'inst\code.dat','code.dat'); z.close()"
+2026-12-31T18:33:32.3624460Z [36;1mpython -c "import zipfile; z=zipfile.ZipFile(r'$env:RUNNER_TEMP\code.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9); z.write(r'inst\code.dat','code.dat'); z.close()"[0m
+2026-12-31T18:33:32.3625461Z [36;1m$z = Get-Item "$env:RUNNER_TEMP\code.zip"[0m
+2026-12-31T18:33:32.3625904Z [36;1m"code zip bytes: $($z.Length)"[0m
+2026-12-31T18:33:32.3626448Z [36;1m"code zip sha256: $((Get-FileHash $z.FullName -Algorithm SHA256).Hash.ToLower())"[0m
+2026-12-31T18:33:32.3627087Z [36;1m$dat = Get-FileHash "inst\code.dat" -Algorithm SHA256[0m
+2026-12-31T18:33:32.3627569Z [36;1m"code.dat sha256: $($dat.Hash.ToLower())"[0m
+2026-12-31T18:33:32.3698446Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-31T18:33:32.3698914Z env:
+2026-12-31T18:33:32.3699177Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:33:32.3699556Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:33:32.3699851Z ##[endgroup]
+2026-12-31T18:33:32.9439758Z code zip bytes: 4566650
+2026-12-31T18:33:32.9809175Z code zip sha256: 385d83ba4fff2133be1a5f5a2b6e437dd44b7aa78192a6ded84e88e1562b9386
+2026-12-31T18:33:32.9882482Z code.dat sha256: 8e94b636160c1595f095dd47f3bfa36cf19633d08568da25d74b71c9f7d032aa

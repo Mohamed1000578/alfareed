@@ -1,0 +1,203 @@
+﻿2026-12-31T18:28:16.9943635Z ##[group]Run $p = "$env:RUNNER_TEMP\payload"
+2026-12-31T18:28:16.9944134Z [36;1m$p = "$env:RUNNER_TEMP\payload"[0m
+2026-12-31T18:28:16.9944635Z [36;1m& "C:\Program Files\7-Zip\7z.exe" x "$env:RUNNER_TEMP\old.exe" "-o$p" -y | Select-Object -Last 1[0m
+2026-12-31T18:28:16.9945130Z [36;1mCopy-Item inst\code.dat "$p\code.dat" -Force[0m
+2026-12-31T18:28:16.9945492Z [36;1mCopy-Item inst\alfareed.pyw "$p\alfareed.pyw" -Force[0m
+2026-12-31T18:28:16.9945973Z [36;1m"code.dat sha256: $((Get-FileHash "$p\code.dat" -Algorithm SHA256).Hash.ToLower())"[0m
+2026-12-31T18:28:16.9946498Z [36;1m# محرك تحويل الكتب: llama.cpp لويندوز CPU (كل الـDLLs مع الخادم)[0m
+2026-12-31T18:28:16.9946873Z [36;1m$zip = "$env:RUNNER_TEMP\llama.zip"[0m
+2026-12-31T18:28:16.9947460Z [36;1mcurl.exe -sSL -o $zip "https://github.com/ggml-org/llama.cpp/releases/download/b13842/llama-b13842-bin-win-cpu-x64.zip"[0m
+2026-12-31T18:28:16.9948055Z [36;1m$ocr = Join-Path $p 'bin\ocr'[0m
+2026-12-31T18:28:16.9948398Z [36;1mNew-Item -ItemType Directory -Force -Path $ocr | Out-Null[0m
+2026-12-31T18:28:16.9948931Z [36;1m& "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "*.dll" | Select-Object -Last 1[0m
+2026-12-31T18:28:16.9949473Z [36;1m& "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "llama-server.exe" | Select-Object -Last 1[0m
+2026-12-31T18:28:16.9950108Z [36;1mMove-Item (Join-Path $ocr 'llama-server.exe') (Join-Path $ocr '3f9a1c7d5b2e8046af31c9d2e7b45a18.exe') -Force[0m
+2026-12-31T18:28:16.9950852Z [36;1m"ocr files: $((Get-ChildItem $ocr | Measure-Object).Count) | bytes: $((Get-ChildItem $ocr | Measure-Object Length -Sum).Sum)"[0m
+2026-12-31T18:28:16.9951374Z [36;1m# pypdfium2: رسم صفحات PDF[0m
+2026-12-31T18:28:16.9951780Z [36;1mNew-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\wheels" | Out-Null[0m
+2026-12-31T18:28:16.9952593Z [36;1mpython -m pip download pypdfium2 Pillow --only-binary=:all: --platform win_amd64 --python-version 3.11 --no-deps -d "$env:RUNNER_TEMP\wheels" | Select-Object -Last 2[0m
+2026-12-31T18:28:16.9953345Z [36;1mforeach ($w in (Get-ChildItem "$env:RUNNER_TEMP\wheels\*.whl")) {[0m
+2026-12-31T18:28:16.9953694Z [36;1m  "wheel: $($w.Name)"[0m
+2026-12-31T18:28:16.9954004Z [36;1m  Copy-Item $w.FullName "$env:RUNNER_TEMP\w.zip" -Force[0m
+2026-12-31T18:28:16.9954576Z [36;1m  Expand-Archive -Path "$env:RUNNER_TEMP\w.zip" -DestinationPath (Join-Path $p 'python\Lib\site-packages') -Force[0m
+2026-12-31T18:28:16.9955079Z [36;1m}[0m
+2026-12-31T18:28:16.9955568Z [36;1m"pdfium: $((Get-ChildItem (Join-Path $p 'python\Lib\site-packages\pypdfium2*') -Recurse | Measure-Object Length -Sum).Sum) bytes"[0m
+2026-12-31T18:28:16.9956165Z [36;1m# ملفات مش بتشتغل وقت التشغيل: ترويسات ومكتبات ثابتة ووصفات أنواع[0m
+2026-12-31T18:28:16.9956643Z [36;1m$dead = Get-ChildItem $p -Recurse -File -ErrorAction SilentlyContinue | Where-Object {[0m
+2026-12-31T18:28:16.9957118Z [36;1m  # .pyi ممنوعة من الحذف: lazy_loader بيقراها وقت الاستيراد ويرمي[0m
+2026-12-31T18:28:16.9957492Z [36;1m  # ValueError لو مش موجودة (librosa بتستعملها) — ثبتها بفحص فعلي[0m
+2026-12-31T18:28:16.9957938Z [36;1m  $_.Extension -in @('.lib', '.a', '.h', '.hpp', '.c', '.cpp', '.pyx', '.pxd') -and[0m
+2026-12-31T18:28:16.9958320Z [36;1m  $_.FullName -notmatch '\\bin\\'[0m
+2026-12-31T18:28:16.9958561Z [36;1m}[0m
+2026-12-31T18:28:16.9958747Z [36;1m$deadCount = @($dead).Count[0m
+2026-12-31T18:28:16.9959126Z [36;1m$deadBytes = ($dead | Measure-Object Length -Sum).Sum[0m
+2026-12-31T18:28:16.9959853Z [36;1mforeach ($f in $dead) { Remove-Item $f.FullName -Force -ErrorAction SilentlyContinue }[0m
+2026-12-31T18:28:16.9960517Z [36;1m$incDirs = Get-ChildItem $p -Recurse -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'include' }[0m
+2026-12-31T18:28:16.9961047Z [36;1m$incFiles = 0[0m
+2026-12-31T18:28:16.9962039Z [36;1mforeach ($d in $incDirs) { $incFiles += @(Get-ChildItem $d.FullName -Recurse -File).Count; Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }[0m
+2026-12-31T18:28:16.9964359Z [36;1m"non-runtime files removed: $deadCount | bytes: $deadBytes | include dirs: $(@($incDirs).Count) | include files: $incFiles"[0m
+2026-12-31T18:28:16.9964955Z [36;1m# تقليم أجزاء torch اللي مش بتشتغل في برنامج الفصل: بناء النماذج[0m
+2026-12-31T18:28:16.9965358Z [36;1m# والتدريب والتوزيع والتصدير. بوابة الاستيراد بعدها بتمنع أي كسر.[0m
+2026-12-31T18:28:16.9965766Z [36;1m# distributed مش بيتشال: functorch بيعتمد عليه وبيقع الاستيراد[0m
+2026-12-31T18:28:16.9966141Z [36;1m$trim = @('_inductor','_dynamo')[0m
+2026-12-31T18:28:16.9966398Z [36;1m$trimCount = 0[0m
+2026-12-31T18:28:16.9966624Z [36;1mforeach ($t in $trim) {[0m
+2026-12-31T18:28:16.9966941Z [36;1m  $tp = Join-Path $p "python\Lib\site-packages\torch\$t"[0m
+2026-12-31T18:28:16.9967270Z [36;1m  if (Test-Path $tp) {[0m
+2026-12-31T18:28:16.9967581Z [36;1m    $trimCount += @(Get-ChildItem $tp -Recurse -File).Count[0m
+2026-12-31T18:28:16.9968022Z [36;1m    Remove-Item $tp -Recurse -Force -ErrorAction SilentlyContinue[0m
+2026-12-31T18:28:16.9968380Z [36;1m  }[0m
+2026-12-31T18:28:16.9968566Z [36;1m}[0m
+2026-12-31T18:28:16.9968763Z [36;1m"torch trimmed files: $trimCount"[0m
+2026-12-31T18:28:16.9969075Z [36;1m# تجميع حزم بايثون النقية في أرشيفات: عدد ملفات أقل بنفس الوظائف[0m
+2026-12-31T18:28:16.9969415Z [36;1m$py = Join-Path $p 'python\python.exe'[0m
+2026-12-31T18:28:16.9969811Z [36;1m& $py inst\pack.py $p "$env:RUNNER_TEMP\packed.txt" | Select-Object -Last 45[0m
+2026-12-31T18:28:16.9970419Z [36;1m$names = @(Get-Content "$env:RUNNER_TEMP\packed.txt" -ErrorAction SilentlyContinue | Where-Object { $_ })[0m
+2026-12-31T18:28:16.9970907Z [36;1m"packed packages: $($names.Count)"[0m
+2026-12-31T18:28:16.9971190Z [36;1mif ($names.Count -gt 0) {[0m
+2026-12-31T18:28:16.9971467Z [36;1m  & $py inst\packcheck.py @names[0m
+2026-12-31T18:28:16.9971840Z [36;1m  if ($LASTEXITCODE -ne 0) { throw 'a packed package failed to import' }[0m
+2026-12-31T18:28:16.9972193Z [36;1m}[0m
+2026-12-31T18:28:16.9972442Z [36;1m# بوابة استيراد كاملة بعد التقليم والتجميع: أي حزمة مش بتفتح = فشل[0m
+2026-12-31T18:28:16.9972764Z [36;1m& $py inst\importcheck.py[0m
+2026-12-31T18:28:16.9973136Z [36;1mif ($LASTEXITCODE -ne 0) { throw 'importcheck failed after stripping/packing' }[0m
+2026-12-31T18:28:16.9973532Z [36;1m# أدوات مجلد bin بأسماء مبهمة[0m
+2026-12-31T18:28:16.9973993Z [36;1mMove-Item (Join-Path $p 'bin\ffmpeg.exe') (Join-Path $p 'bin\8d41c0b6e29f7a53d1c86b04f9a2e715.exe') -Force[0m
+2026-12-31T18:28:16.9974658Z [36;1mMove-Item (Join-Path $p 'bin\yt-dlp.exe') (Join-Path $p 'bin\c57e2a90b13d8f46e0a4c9b7d2165f83.exe') -Force[0m
+2026-12-31T18:28:16.9975113Z [36;1m# مسح ملفات الرخصة والنسب من كل الحزم[0m
+2026-12-31T18:28:16.9975743Z [36;1m$lic = Get-ChildItem $p -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(LICEN[SC]E|LICENCE|COPYING|NOTICE|COPYRIGHT)' }[0m
+2026-12-31T18:28:16.9976353Z [36;1m$licCount = @($lic).Count[0m
+2026-12-31T18:28:16.9976642Z [36;1m$licBytes = ($lic | Measure-Object Length -Sum).Sum[0m
+2026-12-31T18:28:16.9977102Z [36;1mforeach ($f in $lic) { Remove-Item $f.FullName -Force -ErrorAction SilentlyContinue }[0m
+2026-12-31T18:28:16.9977828Z [36;1m$licDirs = Get-ChildItem $p -Recurse -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(licenses?|licences?)$' }[0m
+2026-12-31T18:28:16.9978590Z [36;1mforeach ($d in $licDirs) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }[0m
+2026-12-31T18:28:16.9979339Z [36;1m"license files removed: $licCount | bytes: $licBytes | license dirs: $(@($licDirs).Count)"[0m
+2026-12-31T18:28:16.9979796Z [36;1m# قاعدة ثابتة: نماذج أدوات الفصل والتنقية تفضل جوه المثبت[0m
+2026-12-31T18:28:16.9980199Z [36;1m$sep = Join-Path $p 'models\vocal_extraction\bs_roformer_leap_voc.ckpt'[0m
+2026-12-31T18:28:16.9980692Z [36;1mif (-not (Test-Path $sep)) { throw 'separation model missing from the payload' }[0m
+2026-12-31T18:28:16.9981093Z [36;1m$sepSize = (Get-Item $sep).Length[0m
+2026-12-31T18:28:16.9982190Z [36;1m"separation model bytes: $sepSize"[0m
+2026-12-31T18:28:16.9982597Z [36;1mif ($sepSize -ne 238220459) { throw "separation model size changed: $sepSize" }[0m
+2026-12-31T18:28:17.0049685Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-31T18:28:17.0050044Z env:
+2026-12-31T18:28:17.0050233Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:28:17.0050441Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:28:17.0050676Z ##[endgroup]
+2026-12-31T18:28:29.6977932Z Compressed: 643844595
+2026-12-31T18:28:29.7560016Z code.dat sha256: 8e94b636160c1595f095dd47f3bfa36cf19633d08568da25d74b71c9f7d032aa
+2026-12-31T18:28:30.8216603Z Compressed: 27846331
+2026-12-31T18:28:30.8369444Z Compressed: 27846331
+2026-12-31T18:28:30.8711097Z ocr files: 30 | bytes: 56613888
+2026-12-31T18:28:36.2865119Z Saved d:\a\_temp\wheels\pillow-13.0.0-cp311-cp311-win_amd64.whl
+2026-12-31T18:28:36.2865788Z Successfully downloaded pypdfium2 Pillow
+2026-12-31T18:28:36.2964429Z wheel: pillow-13.0.0-cp311-cp311-win_amd64.whl
+2026-12-31T18:28:36.8199224Z wheel: pypdfium2-5.16.1-py3-none-win_amd64.whl
+2026-12-31T18:28:36.9495982Z pdfium: 8737628 bytes
+2026-12-31T18:28:37.8003583Z non-runtime files removed: 545 | bytes: 50327262 | include dirs: 0 | include files: 0
+2026-12-31T18:28:37.8686635Z torch trimmed files: 515
+2026-12-31T18:28:39.4681613Z   pymss_core               reads own data files
+2026-12-31T18:28:39.4682047Z   pymss_plugin_manager     has 
+2026-12-31T18:28:39.4682762Z   pypdfium2                has .json
+2026-12-31T18:28:39.4683357Z   pypdfium2_raw            has .dll,.json
+2026-12-31T18:28:39.4684647Z   scipy                    reads own data files
+2026-12-31T18:28:39.4685051Z   scipy.libs               has .dll
+2026-12-31T18:28:39.4685718Z   setuptools               installer tool
+2026-12-31T18:28:39.4686354Z   sklearn                  reads own data files
+2026-12-31T18:28:39.4686876Z   soxr                     has .pyd
+2026-12-31T18:28:39.4687450Z   soxr.libs                has .dll
+2026-12-31T18:28:39.4688018Z   sympy                    has .al,.g4,.lark,.txt,.xsl
+2026-12-31T18:28:39.4688775Z   sympy-1.14.0.data        has .1
+2026-12-31T18:28:39.4689395Z   tokenizers               has .css,.pyd,.typed
+2026-12-31T18:28:39.4690054Z   torch                    reads own data files
+2026-12-31T18:28:39.4690377Z 
+2026-12-31T18:28:39.4690991Z _pth now:
+2026-12-31T18:28:39.4691504Z python311.zip
+2026-12-31T18:28:39.4692434Z .
+2026-12-31T18:28:39.4692716Z Lib\site-packages
+2026-12-31T18:28:39.4693530Z import site
+2026-12-31T18:28:39.4694139Z Lib\site-packages\_distutils_hack.zip
+2026-12-31T18:28:39.4695120Z Lib\site-packages\_yaml.zip
+2026-12-31T18:28:39.4695508Z Lib\site-packages\aifc.zip
+2026-12-31T18:28:39.4695961Z Lib\site-packages\anyio.zip
+2026-12-31T18:28:39.4697204Z Lib\site-packages\audioread.zip
+2026-12-31T18:28:39.4697936Z Lib\site-packages\cffi.zip
+2026-12-31T18:28:39.4698376Z Lib\site-packages\click.zip
+2026-12-31T18:28:39.4698961Z Lib\site-packages\cloudpickle.zip
+2026-12-31T18:28:39.4699731Z Lib\site-packages\colorama.zip
+2026-12-31T18:28:39.4700294Z Lib\site-packages\decorator.zip
+2026-12-31T18:28:39.4700734Z Lib\site-packages\exceptiongroup.zip
+2026-12-31T18:28:39.4701895Z Lib\site-packages\filelock.zip
+2026-12-31T18:28:39.4702901Z Lib\site-packages\flatbuffers.zip
+2026-12-31T18:28:39.4703791Z Lib\site-packages\fsspec.zip
+2026-12-31T18:28:39.4705035Z Lib\site-packages\functorch.zip
+2026-12-31T18:28:39.4707314Z Lib\site-packages\h11.zip
+2026-12-31T18:28:39.4708055Z Lib\site-packages\httpcore2.zip
+2026-12-31T18:28:39.4708497Z Lib\site-packages\httpx2.zip
+2026-12-31T18:28:39.4708886Z Lib\site-packages\idna.zip
+2026-12-31T18:28:39.4709438Z Lib\site-packages\jinja2.zip
+2026-12-31T18:28:39.4709987Z Lib\site-packages\joblib.zip
+2026-12-31T18:28:39.4710397Z Lib\site-packages\lazy_loader.zip
+2026-12-31T18:28:39.4710914Z Lib\site-packages\mpmath.zip
+2026-12-31T18:28:39.4711274Z Lib\site-packages\narwhals.zip
+2026-12-31T18:28:39.4711593Z Lib\site-packages\pa
+2026-12-31T18:28:39.4807901Z packed packages: 33
+2026-12-31T18:28:45.8608049Z OK    _distutils_hack
+2026-12-31T18:28:45.8608705Z OK    _yaml
+2026-12-31T18:28:45.8608900Z OK    aifc
+2026-12-31T18:28:45.8609082Z OK    anyio
+2026-12-31T18:28:45.8609263Z OK    audioread
+2026-12-31T18:28:45.8609453Z OK    cffi
+2026-12-31T18:28:45.8609631Z OK    click
+2026-12-31T18:28:45.8609858Z OK    cloudpickle
+2026-12-31T18:28:45.8610062Z OK    colorama
+2026-12-31T18:28:45.8610282Z OK    decorator
+2026-12-31T18:28:45.8610470Z OK    exceptiongroup
+2026-12-31T18:28:45.8610678Z OK    filelock
+2026-12-31T18:28:45.8610854Z OK    flatbuffers
+2026-12-31T18:28:45.8611034Z OK    fsspec
+2026-12-31T18:28:45.8611211Z OK    functorch
+2026-12-31T18:28:45.8611384Z OK    h11
+2026-12-31T18:28:45.8611552Z OK    httpcore2
+2026-12-31T18:28:45.8611726Z OK    httpx2
+2026-12-31T18:28:45.8611898Z OK    idna
+2026-12-31T18:28:45.8612067Z OK    jinja2
+2026-12-31T18:28:45.8612242Z OK    joblib
+2026-12-31T18:28:45.8612430Z OK    lazy_loader
+2026-12-31T18:28:45.8612619Z OK    mpmath
+2026-12-31T18:28:45.8612801Z OK    narwhals
+2026-12-31T18:28:45.8612986Z OK    packaging
+2026-12-31T18:28:45.8613182Z OK    platformdirs
+2026-12-31T18:28:45.8613375Z OK    pooch
+2026-12-31T18:28:45.8613546Z OK    pypdf
+2026-12-31T18:28:45.8613721Z OK    pypdfium2_cfg
+2026-12-31T18:28:45.8613920Z OK    pypdfium2_cli
+2026-12-31T18:28:45.8614103Z OK    requests
+2026-12-31T18:28:45.8614283Z OK    sunau
+2026-12-31T18:28:45.8614474Z OK    truststore
+2026-12-31T18:28:45.8614660Z failed: []
+2026-12-31T18:28:54.7965353Z OK    Crypto
+2026-12-31T18:28:54.7965780Z OK    PIL
+2026-12-31T18:28:54.7966026Z OK    certifi
+2026-12-31T18:28:54.7966288Z OK    faster_whisper
+2026-12-31T18:28:54.7966605Z OK    numpy
+2026-12-31T18:28:54.7966838Z OK    onnxruntime
+2026-12-31T18:28:54.7967093Z OK    pymss
+2026-12-31T18:28:54.7967329Z OK    pypdf
+2026-12-31T18:28:54.7967552Z OK    pypdfium2
+2026-12-31T18:28:54.7967816Z OK    torch
+2026-12-31T18:28:54.7968102Z OK    tqdm
+2026-12-31T18:28:54.7968336Z OK    wx
+2026-12-31T18:28:54.7968578Z OK    librosa
+2026-12-31T18:28:54.7968832Z OK    soundfile
+2026-12-31T18:28:54.7969063Z OK    ctranslate2
+2026-12-31T18:28:54.7969300Z OK    av
+2026-12-31T18:28:54.7969517Z OK    numba
+2026-12-31T18:28:54.7969734Z OK    scipy
+2026-12-31T18:28:54.7969952Z OK    sklearn
+2026-12-31T18:28:54.7970176Z OK    sympy
+2026-12-31T18:28:54.7970416Z OK    llvmlite
+2026-12-31T18:28:54.7970675Z OK    tokenizers
+2026-12-31T18:28:54.7970933Z OK    huggingface_hub
+2026-12-31T18:28:54.7971203Z failed: []
+2026-12-31T18:28:56.0183967Z license files removed: 203 | bytes: 937986 | license dirs: 63
+2026-12-31T18:28:56.0226615Z separation model bytes: 238220459

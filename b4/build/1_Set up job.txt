@@ -1,0 +1,33 @@
+﻿2026-12-31T18:28:06.2075621Z Current runner version: '2.338.2'
+2026-12-31T18:28:06.2129159Z ##[group]Runner Image Provisioner
+2026-12-31T18:28:06.2129959Z Hosted Compute Agent
+2026-12-31T18:28:06.2130527Z Version: 20261207.648
+2026-12-31T18:28:06.2131102Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-31T18:28:06.2131811Z Build Date: 2026-12-07T12:11:09Z
+2026-12-31T18:28:06.2132906Z Worker ID: {12fe721c-3d25-4070-a95c-3a63e3008821}
+2026-12-31T18:28:06.2133652Z Region: westcentralus
+2026-12-31T18:28:06.2134220Z Cloud: Azure
+2026-12-31T18:28:06.2134702Z ##[endgroup]
+2026-12-31T18:28:06.2135994Z ##[group]Operating System
+2026-12-31T18:28:06.2136637Z Microsoft Windows Server 2025
+2026-12-31T18:28:06.2137188Z 10.0.26100
+2026-12-31T18:28:06.2137645Z Datacenter
+2026-12-31T18:28:06.2138149Z ##[endgroup]
+2026-12-31T18:28:06.2138652Z ##[group]Runner Image
+2026-12-31T18:28:06.2139272Z Image: windows-2025-vs2026
+2026-12-31T18:28:06.2139820Z Version: 20261213.340.1
+2026-12-31T18:28:06.2140899Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261213.340/images/windows/Windows2025-VS2026-Readme.md
+2026-12-31T18:28:06.2143068Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261213.340
+2026-12-31T18:28:06.2144071Z ##[endgroup]
+2026-12-31T18:28:06.2145085Z ##[group]GITHUB_TOKEN Permissions
+2026-12-31T18:28:06.2146910Z Contents: write
+2026-12-31T18:28:06.2147469Z Metadata: read
+2026-12-31T18:28:06.2148023Z ##[endgroup]
+2026-12-31T18:28:06.2150757Z Secret source: Actions
+2026-12-31T18:28:06.2152026Z Cache mode: write
+2026-12-31T18:28:06.2153613Z Prepare workflow directory
+2026-12-31T18:28:06.2606508Z Prepare all required actions
+2026-12-31T18:28:06.2677282Z Getting action download info
+2026-12-31T18:28:06.6653010Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-31T18:28:06.7886517Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-31T18:28:07.1154929Z Complete job name: build

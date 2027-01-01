@@ -1,0 +1,91 @@
+name: zstdbench
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-zstdbench.txt'
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      ALFAREED_NO_BOT: "1"
+      ALFAREED_TEST_DEVICE: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baseline NSIS installs (3 runs, same session)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.2.4-test1/alfareed-setup.exe"
+          curl.exe -sSL -o "$env:RUNNER_TEMP\setup.exe" $url
+          "installer bytes: $((Get-Item "$env:RUNNER_TEMP\setup.exe").Length)"
+          for ($i = 1; $i -le 3; $i++) {
+            $dir = "C:\zb-nsis-$i"
+            Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S", "/D=$dir" -PassThru
+            if (-not $p.WaitForExit(1800000)) { $p.Kill(); throw 'install timeout' }
+            $sw.Stop()
+            "NSIS run $i : $([math]::Round($sw.Elapsed.TotalSeconds,1)) s | files: $((Get-ChildItem $dir -Recurse -File -Force | Measure-Object).Count)"
+            Get-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          }
+      - name: Get zstd
+        shell: pwsh
+        run: |
+          curl.exe -sSL -o "$env:RUNNER_TEMP\zstd.zip" "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-v1.5.7-win64.zip"
+          Expand-Archive "$env:RUNNER_TEMP\zstd.zip" -DestinationPath "$env:RUNNER_TEMP\zstd" -Force
+          $z = Get-ChildItem "$env:RUNNER_TEMP\zstd" -Recurse -Filter zstd.exe | Select-Object -First 1
+          "zstd: $($z.FullName) | $($z.Length) bytes"
+          Copy-Item $z.FullName "$env:RUNNER_TEMP\zstd.exe" -Force
+          & "$env:RUNNER_TEMP\zstd.exe" --version
+          "tar: $((Get-Command tar.exe).Source)"
+      - name: Build the payload tar.zst
+        shell: pwsh
+        run: |
+          $src = 'C:\zb-nsis-1'
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          & tar.exe -cf "$env:RUNNER_TEMP\payload.tar" -C $src .
+          $sw.Stop()
+          "tar pack: $([math]::Round($sw.Elapsed.TotalSeconds,1)) s | $((Get-Item "$env:RUNNER_TEMP\payload.tar").Length) bytes"
+          $sw2 = [Diagnostics.Stopwatch]::StartNew()
+          & "$env:RUNNER_TEMP\zstd.exe" -19 --long=27 -T4 -q -f "$env:RUNNER_TEMP\payload.tar" -o "$env:RUNNER_TEMP\payload.tar.zst"
+          $sw2.Stop()
+          "zstd19 pack: $([math]::Round($sw2.Elapsed.TotalSeconds,1)) s | $((Get-Item "$env:RUNNER_TEMP\payload.tar.zst").Length) bytes"
+          $sw3 = [Diagnostics.Stopwatch]::StartNew()
+          & "$env:RUNNER_TEMP\zstd.exe" -3 -T4 -q -f "$env:RUNNER_TEMP\payload.tar" -o "$env:RUNNER_TEMP\payload3.tar.zst"
+          $sw3.Stop()
+          "zstd3 pack: $([math]::Round($sw3.Elapsed.TotalSeconds,1)) s | $((Get-Item "$env:RUNNER_TEMP\payload3.tar.zst").Length) bytes"
+      - name: Time the two-phase extraction (zstd -d then tar -x)
+        shell: pwsh
+        run: |
+          foreach ($mode in @('zstd19','zstd3')) {
+            $arc = if ($mode -eq 'zstd19') { "$env:RUNNER_TEMP\payload.tar.zst" } else { "$env:RUNNER_TEMP\payload3.tar.zst" }
+            $dest = "C:\zb-$mode"
+            Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory $dest | Out-Null
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            & "$env:RUNNER_TEMP\zstd.exe" -d -q -f $arc -o "$env:RUNNER_TEMP\payload.bin"
+            $d = $sw.Elapsed.TotalSeconds
+            & tar.exe -xf "$env:RUNNER_TEMP\payload.bin" -C $dest
+            $sw.Stop()
+            "  $mode : decompress $([math]::Round($d,1)) s + tar $([math]::Round($sw.Elapsed.TotalSeconds - $d,1)) s = TOTAL $([math]::Round($sw.Elapsed.TotalSeconds,1)) s | files: $((Get-ChildItem $dest -Recurse -File -Force | Measure-Object).Count)"
+            Remove-Item "$env:RUNNER_TEMP\payload.bin" -Force -ErrorAction SilentlyContinue
+          }
+      - name: Time the piped extraction (zstd -dc | tar -x)
+        shell: pwsh
+        run: |
+          foreach ($mode in @('zstd19','zstd3')) {
+            $arc = if ($mode -eq 'zstd19') { "$env:RUNNER_TEMP\payload.tar.zst" } else { "$env:RUNNER_TEMP\payload3.tar.zst" }
+            $dest = "C:\zb-pipe-$mode"
+            Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory $dest | Out-Null
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            & cmd.exe /c "`"$env:RUNNER_TEMP\zstd.exe`" -dc -q `"$arc`" | `"$((Get-Command tar.exe).Source)`" -xf - -C `"$dest`""
+            $sw.Stop()
+            "  $mode piped: $([math]::Round($sw.Elapsed.TotalSeconds,1)) s | files: $((Get-ChildItem $dest -Recurse -File -Force | Measure-Object).Count)"
+          }

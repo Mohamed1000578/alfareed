@@ -1,0 +1,15 @@
+﻿2026-12-31T18:28:12.8309422Z ##[group]Run $h = @{ Authorization = "***"; Accept = "application/vnd.github+json" }
+2026-12-31T18:28:12.8310817Z [36;1m$h = @{ Authorization = "***"; Accept = "application/vnd.github+json" }[0m
+2026-12-31T18:28:12.8311983Z [36;1m$r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"[0m
+2026-12-31T18:28:12.8313196Z [36;1m$a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1[0m
+2026-12-31T18:28:12.8314790Z [36;1mcurl.exe -sSL -H "Authorization: ***" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url[0m
+2026-12-31T18:28:12.8315766Z [36;1m$sz = (Get-Item "$env:RUNNER_TEMP\old.exe").Length[0m
+2026-12-31T18:28:12.8317093Z [36;1m"downloaded: $sz"[0m
+2026-12-31T18:28:12.8317666Z [36;1mif ($sz -lt 600000000) { throw "download looks wrong: $sz bytes" }[0m
+2026-12-31T18:28:12.8593980Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-31T18:28:12.8594440Z env:
+2026-12-31T18:28:12.8594634Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:28:12.8594853Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:28:12.8597337Z   GH_TOKEN: ***
+2026-12-31T18:28:12.8597542Z ##[endgroup]
+2026-12-31T18:28:16.9063983Z downloaded: 643844595

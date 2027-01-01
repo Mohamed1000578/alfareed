@@ -1,0 +1,46 @@
+﻿2026-12-31T18:33:57.0351625Z ##[group]Run $h = @{ Authorization = "***"; Accept = "application/vnd.github+json" }
+2026-12-31T18:33:57.0352595Z [36;1m$h = @{ Authorization = "***"; Accept = "application/vnd.github+json" }[0m
+2026-12-31T18:33:57.0353067Z [36;1m$tag = 'v1.2.4-test1'[0m
+2026-12-31T18:33:57.0353549Z [36;1m$body = @{ tag_name = $tag; name = 'الفريد 1.2.4 تجريبية'; draft = $false; prerelease = $true;[0m
+2026-12-31T18:33:57.0354301Z [36;1m           body = 'نسخة تجريبية: أداة تحويل الكتب المصوّرة إلى نص، وحفظ مجلد الحفظ فور اختياره، وصيغة تقرير الجهاز الجديدة.' } | ConvertTo-Json[0m
+2026-12-31T18:33:57.0354831Z [36;1m$rel = $null[0m
+2026-12-31T18:33:57.0355120Z [36;1mtry {[0m
+2026-12-31T18:33:57.0355706Z [36;1m  $all = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases?per_page=100"[0m
+2026-12-31T18:33:57.0356442Z [36;1m  $mine = @($all | Where-Object { $_.tag_name -eq $tag })[0m
+2026-12-31T18:33:57.0357009Z [36;1m  if ($mine.Count -gt 0) { $rel = $mine | Sort-Object id -Descending | Select-Object -First 1 }[0m
+2026-12-31T18:33:57.0357611Z [36;1m} catch { $rel = $null }[0m
+2026-12-31T18:33:57.0357933Z [36;1mif (-not $rel) {[0m
+2026-12-31T18:33:57.0358678Z [36;1m  $rel = Invoke-RestMethod -Method Post -Headers $h -ContentType 'application/json' -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases" -Body $body[0m
+2026-12-31T18:33:57.0359390Z [36;1m}[0m
+2026-12-31T18:33:57.0359730Z [36;1m"release id: $($rel.id) prerelease: $($rel.prerelease)"[0m
+2026-12-31T18:33:57.0360196Z [36;1m$exe = Get-Item "$env:RUNNER_TEMP\alfareed-setup.exe"[0m
+2026-12-31T18:33:57.0360645Z [36;1m$zip = Get-Item "$env:RUNNER_TEMP\code.zip"[0m
+2026-12-31T18:33:57.0361146Z [36;1m$exeHash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()[0m
+2026-12-31T18:33:57.0361704Z [36;1m$zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()[0m
+2026-12-31T18:33:57.0362384Z [36;1mforeach ($pair in @(@{ n = 'alfareed-setup.exe'; f = $exe }, @{ n = 'alfareed-code-1.2.4.zip'; f = $zip })) {[0m
+2026-12-31T18:33:57.0363050Z [36;1m  $old = $rel.assets | Where-Object { $_.name -eq $pair.n } | Select-Object -First 1[0m
+2026-12-31T18:33:57.0363707Z [36;1m  if ($old) { Invoke-RestMethod -Method Delete -Headers $h -Uri $old.url }[0m
+2026-12-31T18:33:57.0364404Z [36;1m  $up = "https://uploads.github.com/repos/$env:GITHUB_REPOSITORY/releases/$($rel.id)/assets?name=$($pair.n)"[0m
+2026-12-31T18:33:57.0365745Z [36;1m  curl.exe -sS -X POST -H "Authorization: ***" -H "Content-Type: application/octet-stream" --data-binary "@$($pair.f.FullName)" $up | Out-Null[0m
+2026-12-31T18:33:57.0366609Z [36;1m  if ($LASTEXITCODE -ne 0) { throw "upload failed for $($pair.n)" }[0m
+2026-12-31T18:33:57.0367369Z [36;1m  "uploaded $($pair.n) $($pair.f.Length)"[0m
+2026-12-31T18:33:57.0445162Z [36;1m}[0m
+2026-12-31T18:33:57.0445575Z [36;1m"installer sha256: $exeHash"[0m
+2026-12-31T18:33:57.0446015Z [36;1m"code sha256: $zipHash"[0m
+2026-12-31T18:33:57.0446511Z [36;1m"installer bytes: $($exe.Length)"[0m
+2026-12-31T18:33:57.0447159Z [36;1m"code bytes: $($zip.Length)"[0m
+2026-12-31T18:33:57.0530862Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-31T18:33:57.0531321Z env:
+2026-12-31T18:33:57.0531577Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:33:57.0531830Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:33:57.0534889Z   GH_TOKEN: ***
+2026-12-31T18:33:57.0535151Z ##[endgroup]
+2026-12-31T18:33:58.2923135Z release id: 504718757 prerelease: True
+2026-12-31T18:33:59.8780540Z 
+2026-12-31T18:34:41.1014756Z uploaded alfareed-setup.exe 665614413
+2026-12-31T18:34:41.7670201Z 
+2026-12-31T18:34:44.2180699Z uploaded alfareed-code-1.2.4.zip 4566650
+2026-12-31T18:34:44.2182677Z installer sha256: b304fe9ab4d9d4b30c2d3f2cbd20df04a1ac707a35a158487bf07fbb60acba5c
+2026-12-31T18:34:44.2184075Z code sha256: 385d83ba4fff2133be1a5f5a2b6e437dd44b7aa78192a6ded84e88e1562b9386
+2026-12-31T18:34:44.2186002Z installer bytes: 665614413
+2026-12-31T18:34:44.2192710Z code bytes: 4566650

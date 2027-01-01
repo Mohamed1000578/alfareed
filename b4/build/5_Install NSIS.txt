@@ -1,0 +1,11 @@
+﻿2026-12-31T18:28:56.0649070Z ##[group]Run choco install nsis -y --no-progress | Select-Object -Last 2
+2026-12-31T18:28:56.0649688Z [36;1mchoco install nsis -y --no-progress | Select-Object -Last 2[0m
+2026-12-31T18:28:56.0650115Z [36;1m& "C:\Program Files (x86)\NSIS\makensis.exe" /VERSION[0m
+2026-12-31T18:28:56.0718282Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-31T18:28:56.0718644Z env:
+2026-12-31T18:28:56.0718833Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:28:56.0719053Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:28:56.0719277Z ##[endgroup]
+2026-12-31T18:29:07.1976140Z Chocolatey installed 2/2 packages. 
+2026-12-31T18:29:07.1979225Z  See the log for details (C:\ProgramData\chocolatey\logs\chocolatey.log).
+2026-12-31T18:29:07.3382422Z v3.13

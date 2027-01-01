@@ -1,0 +1,69 @@
+﻿2026-12-31T18:29:07.3643619Z ##[group]Run $av = Get-Content inst\appver.txt
+2026-12-31T18:29:07.3644117Z [36;1m$av = Get-Content inst\appver.txt[0m
+2026-12-31T18:29:07.3644482Z [36;1m$ver = $av[0].Trim(); $ver4 = $av[1].Trim(); $verar = $av[2].Trim()[0m
+2026-12-31T18:29:07.3644848Z [36;1m"appver: $ver | $ver4 | $verar"[0m
+2026-12-31T18:29:07.3645256Z [36;1m# قائمة ملفات بصيغة NSIS: أمر File لكل ملف، فشريط التثبيت بيتحرك مع الشغل الحقيقي[0m
+2026-12-31T18:29:07.3645675Z [36;1m$root = "$env:RUNNER_TEMP\payload"[0m
+2026-12-31T18:29:07.3645982Z [36;1m$skip = @('manifest.txt', 'inst-list.txt')[0m
+2026-12-31T18:29:07.3646361Z [36;1m$groups = Get-ChildItem $root -Recurse -File | Where-Object {[0m
+2026-12-31T18:29:07.3647114Z [36;1m  $_.Name -notin $skip -and $_.Extension -ne '.pyc' -and $_.FullName -notmatch '\\alf\\' -and $_.FullName -notmatch '__pycache__' -and $_.FullName -notmatch '\\\$PLUGINSDIR'[0m
+2026-12-31T18:29:07.3647795Z [36;1m} | Group-Object DirectoryName[0m
+2026-12-31T18:29:07.3648170Z [36;1m$list = New-Object System.Collections.Generic.List[string][0m
+2026-12-31T18:29:07.3648564Z [36;1mforeach ($g in $groups) {[0m
+2026-12-31T18:29:07.3648877Z [36;1m  $rel = $g.Name.Substring($root.Length).TrimStart('\')[0m
+2026-12-31T18:29:07.3649383Z [36;1m  if ($rel) { $list.Add('SetOutPath "$INSTDIR\' + $rel + '"') } else { $list.Add('SetOutPath "$INSTDIR"') }[0m
+2026-12-31T18:29:07.3649973Z [36;1m  foreach ($f in $g.Group) { $list.Add('File "/oname=' + $f.Name + '" "' + $f.FullName + '"') }[0m
+2026-12-31T18:29:07.3650372Z [36;1m}[0m
+2026-12-31T18:29:07.3650829Z [36;1m[System.IO.File]::WriteAllLines("$env:RUNNER_TEMP\files.nsi", $list, (New-Object System.Text.UTF8Encoding($true)))[0m
+2026-12-31T18:29:07.3651509Z [36;1m"file instructions: $(@($list | Where-Object { $_ -like 'File *' }).Count) | dirs: $($groups.Count)"[0m
+2026-12-31T18:29:07.3652036Z [36;1m$nsi = Get-Content inst\build.nsi -Raw -Encoding UTF8[0m
+2026-12-31T18:29:07.3652381Z [36;1m$nsi = $nsi.Replace('__VER4__', $ver4)[0m
+2026-12-31T18:29:07.3652685Z [36;1m$nsi = $nsi.Replace('__VERAR__', $verar)[0m
+2026-12-31T18:29:07.3652979Z [36;1m$nsi = $nsi.Replace('__VER__', $ver)[0m
+2026-12-31T18:29:07.3653318Z [36;1m$nsi = $nsi.Replace('__SRC__', "$env:RUNNER_TEMP\payload")[0m
+2026-12-31T18:29:07.3653749Z [36;1m$nsi = $nsi.Replace('__OUT__', "$env:RUNNER_TEMP\alfareed-setup.exe")[0m
+2026-12-31T18:29:07.3654278Z [36;1m$nsi = $nsi.Replace('__LIST__', "$env:RUNNER_TEMP\files.nsi")[0m
+2026-12-31T18:29:07.3655083Z [36;1m[System.IO.File]::WriteAllText("$env:RUNNER_TEMP\build.nsi", $nsi, (New-Object System.Text.UTF8Encoding($true)))[0m
+2026-12-31T18:29:07.3655688Z [36;1m& "C:\Program Files (x86)\NSIS\makensis.exe" "$env:RUNNER_TEMP\build.nsi"[0m
+2026-12-31T18:29:07.3656155Z [36;1mif ($LASTEXITCODE -ne 0) { throw "makensis failed: $LASTEXITCODE" }[0m
+2026-12-31T18:29:07.3656564Z [36;1m$f = Get-Item "$env:RUNNER_TEMP\alfareed-setup.exe"[0m
+2026-12-31T18:29:07.3656884Z [36;1m"built bytes: $($f.Length)"[0m
+2026-12-31T18:29:07.3657259Z [36;1m"sha256: $((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())"[0m
+2026-12-31T18:29:07.3657629Z [36;1m$vi = $f.VersionInfo[0m
+2026-12-31T18:29:07.3657922Z [36;1m"installer product version: $($vi.ProductVersion)"[0m
+2026-12-31T18:29:07.3658272Z [36;1m"installer file version: $($vi.FileVersion)"[0m
+2026-12-31T18:29:07.3658774Z [36;1mif ($vi.ProductVersion -ne $ver) { throw "installer version mismatch: $($vi.ProductVersion) != $ver" }[0m
+2026-12-31T18:29:07.3727251Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-31T18:29:07.3727604Z env:
+2026-12-31T18:29:07.3727789Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:29:07.3728004Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:29:07.3728221Z ##[endgroup]
+2026-12-31T18:29:07.7289683Z appver: 1.2.4 | 1.2.4.0 | ١٫٢٫٤
+2026-12-31T18:29:08.6236891Z file instructions: 7699 | dirs: 979
+2026-12-31T18:29:08.6558277Z Processing config: C:\Program Files (x86)\NSIS\nsisconf.nsh
+2026-12-31T18:29:08.6651294Z Processing script file: "D:\a\_temp\build.nsi" (UTF8)
+2026-12-31T18:32:14.8925870Z 
+2026-12-31T18:32:14.8926485Z Processed 1 file, writing output (x86-unicode):
+2026-12-31T18:32:14.8938822Z warning 6012: label "inst_checkfail" not used
+2026-12-31T18:32:14.9091719Z 
+2026-12-31T18:32:14.9092060Z Output: "D:\a\_temp\alfareed-setup.exe"
+2026-12-31T18:32:15.0152893Z Install: 5 pages (320 bytes), 1 section (2072 bytes), 10013 instructions (280364 bytes), 6187 strings (275878 bytes), 1 language table (266 bytes).
+2026-12-31T18:32:15.0153911Z Uninstall: 2 pages (192 bytes), 1 section (2072 bytes), 242 instructions (6776 bytes), 255 strings (15432 bytes), 1 language table (254 bytes).
+2026-12-31T18:32:15.0154560Z Datablock optimizer saved 544545 bytes (~0.0%).
+2026-12-31T18:32:15.0154787Z 
+2026-12-31T18:32:15.0154932Z Using zlib compression.
+2026-12-31T18:32:15.0155096Z 
+2026-12-31T18:32:15.0155256Z EXE header size:               53760 / 39936 bytes
+2026-12-31T18:32:15.0155653Z Install code:                  99747 / 559364 bytes
+2026-12-31T18:32:15.0156049Z Install data:              665443674 / 1509757684 bytes
+2026-12-31T18:32:15.0156418Z Uninstall code+data:           17228 / 21549 bytes
+2026-12-31T18:32:17.6463193Z CRC (0x2716EC52):                  4 / 4 bytes
+2026-12-31T18:32:17.6463520Z 
+2026-12-31T18:32:17.6463805Z Total size:                665614413 / 1510378537 bytes (44.0%)
+2026-12-31T18:32:17.6464454Z 
+2026-12-31T18:32:17.6466958Z 1 warning:
+2026-12-31T18:32:17.6467563Z   6012: label "inst_checkfail" not used
+2026-12-31T18:32:17.6615933Z built bytes: 665614413
+2026-12-31T18:32:18.5449890Z sha256: b304fe9ab4d9d4b30c2d3f2cbd20df04a1ac707a35a158487bf07fbb60acba5c
+2026-12-31T18:32:19.0661977Z installer product version: 1.2.4
+2026-12-31T18:32:19.0670640Z installer file version: 1.2.4

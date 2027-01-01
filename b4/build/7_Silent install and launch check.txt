@@ -1,0 +1,50 @@
+﻿2026-12-31T18:32:19.1151698Z ##[group]Run $exe = "$env:RUNNER_TEMP\alfareed-setup.exe"
+2026-12-31T18:32:19.1152393Z [36;1m$exe = "$env:RUNNER_TEMP\alfareed-setup.exe"[0m
+2026-12-31T18:32:19.1152826Z [36;1m$sw = [System.Diagnostics.Stopwatch]::StartNew()[0m
+2026-12-31T18:32:19.1153320Z [36;1m$ip = Start-Process -FilePath $exe -ArgumentList "/S" -PassThru[0m
+2026-12-31T18:32:19.1153905Z [36;1mif (-not $ip.WaitForExit(1800000)) { $ip.Kill(); throw 'installer did not finish' }[0m
+2026-12-31T18:32:19.1154368Z [36;1m$sw.Stop()[0m
+2026-12-31T18:32:19.1154771Z [36;1m"installer exit: $($ip.ExitCode) | seconds: $([math]::Round($sw.Elapsed.TotalSeconds,1))"[0m
+2026-12-31T18:32:19.1155259Z [36;1mStart-Sleep -Seconds 3[0m
+2026-12-31T18:32:19.1155643Z [36;1m$root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'[0m
+2026-12-31T18:32:19.1156300Z [36;1mif (-not (Test-Path (Join-Path $root 'python\pythonw.exe'))) { throw 'install did not produce the app' }[0m
+2026-12-31T18:32:19.1156984Z [36;1m"ocr dir: $((Get-ChildItem (Join-Path $root 'bin\ocr') | Measure-Object).Count) files"[0m
+2026-12-31T18:32:19.1158101Z [36;1m"engine exe: $(Test-Path (Join-Path $root 'bin\ocr\3f9a1c7d5b2e8046af31c9d2e7b45a18.exe'))"[0m
+2026-12-31T18:32:19.1158976Z [36;1m"bin tools: $(Test-Path (Join-Path $root 'bin\8d41c0b6e29f7a53d1c86b04f9a2e715.exe')) $(Test-Path (Join-Path $root 'bin\c57e2a90b13d8f46e0a4c9b7d2165f83.exe'))"[0m
+2026-12-31T18:32:19.1159796Z [36;1m"pdfium: $(Test-Path (Join-Path $root 'python\Lib\site-packages\pypdfium2'))"[0m
+2026-12-31T18:32:19.1160506Z [36;1mGet-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue[0m
+2026-12-31T18:32:19.1161068Z [36;1mStart-Sleep -Seconds 5[0m
+2026-12-31T18:32:19.1161450Z [36;1m$data = Join-Path $env:LOCALAPPDATA 'الفريد'[0m
+2026-12-31T18:32:19.1161962Z [36;1mRemove-Item (Join-Path $data 'boot-open.flag') -Force -ErrorAction SilentlyContinue[0m
+2026-12-31T18:32:19.1162816Z [36;1m$p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru[0m
+2026-12-31T18:32:19.1163737Z [36;1mStart-Sleep -Seconds 35[0m
+2026-12-31T18:32:19.1164079Z [36;1m$log = Join-Path $data 'alfareed.log'[0m
+2026-12-31T18:32:19.1164417Z [36;1m"--- log tail"[0m
+2026-12-31T18:32:19.1164705Z [36;1mGet-Content $log -Tail 12[0m
+2026-12-31T18:32:19.1165148Z [36;1m$ver = Select-String -Path $log -Pattern 'بدء التشغيل' | Select-Object -Last 1[0m
+2026-12-31T18:32:19.1165631Z [36;1m"--- boot line: $ver"[0m
+2026-12-31T18:32:19.1166155Z [36;1mGet-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue[0m
+2026-12-31T18:32:19.1236313Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-31T18:32:19.1236766Z env:
+2026-12-31T18:32:19.1237018Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:32:19.1237293Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:32:19.1237578Z ##[endgroup]
+2026-12-31T18:32:49.1638047Z installer exit: 0 | seconds: 29.7
+2026-12-31T18:32:52.2074269Z ocr dir: 30 files
+2026-12-31T18:32:52.2098179Z engine exe: True
+2026-12-31T18:32:52.2108592Z bin tools: True True
+2026-12-31T18:32:52.2121845Z pdfium: True
+2026-12-31T18:33:32.2553850Z --- log tail
+2026-12-31T18:33:32.2783775Z 2026-12-31 18:33:00 | INFO | تشخيص التاب: 18 | الاسم=حفظ الإعدادات (Ctrl+Shift+H) | الصنف=Button | التركيز=نعم | ظاهر=نعم | المكان=الشريط السفلي
+2026-12-31T18:33:32.2785353Z 2026-12-31 18:33:00 | INFO | تشخيص التاب: 19 | الاسم=إلغاء (Ctrl+Shift+Z) | الصنف=Button | التركيز=نعم | ظاهر=نعم | المكان=الشريط السفلي
+2026-12-31T18:33:32.2786549Z 2026-12-31 18:33:01 | INFO | أحضرت النافذة إلى المقدمة: تم مسبقًا — تم التجاهل | المصدر=إقلاع 3200
+2026-12-31T18:33:32.2787365Z 2026-12-31 18:33:01 | INFO | فحص التحديثات فشل: HTTP Error 404: Not Found
+2026-12-31T18:33:32.2788599Z 2026-12-31 18:33:01 | INFO | العامل الدائم: مكتبات المحرك اتحملت في 3.7 ثانية
+2026-12-31T18:33:32.2789560Z 2026-12-31 18:33:02 | INFO | تسليم التركيز: تم مسبقًا — تم التجاهل | المصدر=بداية
+2026-12-31T18:33:32.2794156Z 2026-12-31 18:33:03 | INFO | تقرير الجهاز: نوع الذاكرة غير معروف | الأكواد=[2, 2]
+2026-12-31T18:33:32.2801397Z 2026-12-31 18:33:03 | INFO | الحمولة المرسلة | تسجيل كامل: {"app":"alfareed","app_version":"1.2.4","device":{"arch":"AMD64","battery":false,"board":"Microsoft Corporation Virtual Machine","cores":4,"cpu":"AMD EPYC 9V74","machine":"Microsoft Corporation Virtual Machine","machine_name":"runnervm8z2it","model":"Virtual Machine","model_name":"Virtual Machine","os":"Windows Server 2025 Datacenter (build 26100)","os_build":"10.0.26100","os_caption":"Windows Server 2025 Datacenter 24H2","os_product":"Windows Server 2025 Datacenter","pc_type":"desktop","ram":"16 GB","ram_gb":16,"screen_reader":"","username":"runneradmin","vendor":"Microsoft Corporation"},"first_run":"2026-12-31T18:33:02+00:00","install":"64aef70cd92244ee90d96cceabaa8f2a","previous_version":"","report":"runneradmin\nDesktop Microsoft Corporation Virtual Machine\nProcessor: AMD EPYC 9V74\nCores: 4\nRAM: 16 GB\nWindows Server 2025 Datacenter\n31 December 2026\n1.2.4","rereg":false,"summary":"الجهاز: Microsoft Corporation Virtual Machine · المعالج: AMD EPYC 9V74 · الذاكرة: 16 GB · اللوحة: Microsoft Corporation Virtual Machine · النظام: Windows Server 2025 Datacenter (build 26100) · التاريخ: 31 December 2026 · النسخة: 1.2.4 · المستخدم: runneradmin · قارئ الشاشة: غير معروف","test":true}
+2026-12-31T18:33:32.2808422Z 2026-12-31 18:33:03 | INFO | جسر المطور: الاتصال بالخادم موقوف (وضع الاختبار) | المسار=/register
+2026-12-31T18:33:32.2810030Z 2026-12-31 18:33:03 | INFO | تسجيل التثبيت عند بدء التشغيل: فشل، وتُعاد المحاولة في التشغيل القادم | رقم التثبيت=64aef70cd92244ee90d96cceabaa8f2a | السبب=تعذّر تسجيل التثبيت: لا يوجد اتصال بالخادم. تحقّق من الاتصال بالإنترنت ثم أعد المحاولة. | كود الحالة: 0 (فشل اتصال)
+2026-12-31T18:33:32.2811071Z 2026-12-31 18:33:03 | INFO | أحضرت النافذة إلى المقدمة: تم مسبقًا — تم التجاهل | المصدر=إقلاع 6000
+2026-12-31T18:33:32.2811658Z 2026-12-31 18:33:05 | INFO | أحجام النماذج: انتهى القياس في الخلفية | 1 مسارًا
+2026-12-31T18:33:32.2870426Z --- boot line: C:\Users\runneradmin\AppData\Local\الفريد\alfareed.log:169:2026-12-31 18:33:03 | INFO | تسجيل التثبيت عند بدء التشغيل: فشل، وتُعاد المحاولة في التشغيل القادم | رقم التثبيت=64aef70cd92244ee90d96cceabaa8f2a | السبب=تعذّر تسجيل التثبيت: لا يوجد اتصال بالخادم. تحقّق من الاتصال بالإنترنت ثم أعد المحاولة. | كود الحالة: 0 (فشل اتصال)

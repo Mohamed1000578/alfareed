@@ -1,0 +1,630 @@
+﻿2026-12-31T18:28:06.2103307Z Current runner version: '2.338.2'
+2026-12-31T18:28:06.2129188Z ##[group]Runner Image Provisioner
+2026-12-31T18:28:06.2129962Z Hosted Compute Agent
+2026-12-31T18:28:06.2130530Z Version: 20261207.648
+2026-12-31T18:28:06.2131106Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-31T18:28:06.2131814Z Build Date: 2026-12-07T12:11:09Z
+2026-12-31T18:28:06.2132912Z Worker ID: {12fe721c-3d25-4070-a95c-3a63e3008821}
+2026-12-31T18:28:06.2133655Z Region: westcentralus
+2026-12-31T18:28:06.2134223Z Cloud: Azure
+2026-12-31T18:28:06.2134705Z ##[endgroup]
+2026-12-31T18:28:06.2136003Z ##[group]Operating System
+2026-12-31T18:28:06.2136640Z Microsoft Windows Server 2025
+2026-12-31T18:28:06.2137190Z 10.0.26100
+2026-12-31T18:28:06.2137647Z Datacenter
+2026-12-31T18:28:06.2138152Z ##[endgroup]
+2026-12-31T18:28:06.2138655Z ##[group]Runner Image
+2026-12-31T18:28:06.2139277Z Image: windows-2025-vs2026
+2026-12-31T18:28:06.2139823Z Version: 20261213.340.1
+2026-12-31T18:28:06.2141427Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261213.340/images/windows/Windows2025-VS2026-Readme.md
+2026-12-31T18:28:06.2143075Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261213.340
+2026-12-31T18:28:06.2144077Z ##[endgroup]
+2026-12-31T18:28:06.2145090Z ##[group]GITHUB_TOKEN Permissions
+2026-12-31T18:28:06.2146925Z Contents: write
+2026-12-31T18:28:06.2147472Z Metadata: read
+2026-12-31T18:28:06.2148025Z ##[endgroup]
+2026-12-31T18:28:06.2150782Z Secret source: Actions
+2026-12-31T18:28:06.2152036Z Cache mode: write
+2026-12-31T18:28:06.2153631Z Prepare workflow directory
+2026-12-31T18:28:06.2606542Z Prepare all required actions
+2026-12-31T18:28:06.2677318Z Getting action download info
+2026-12-31T18:28:06.6653094Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-31T18:28:06.7886570Z Download action repository 'actions/upload-artifact@v4' (SHA:ea165f8d65b6e75b540449e92b4886f43607fa02)
+2026-12-31T18:28:07.1154972Z Complete job name: build
+2026-12-31T18:28:07.2639580Z ##[group]Run actions/checkout@v4
+2026-12-31T18:28:07.2640699Z with:
+2026-12-31T18:28:07.2641141Z   repository: Mohamed1000578/alfareed
+2026-12-31T18:28:07.2645974Z   token: ***
+2026-12-31T18:28:07.2646400Z   ssh-strict: true
+2026-12-31T18:28:07.2646843Z   ssh-user: git
+2026-12-31T18:28:07.2647272Z   persist-credentials: true
+2026-12-31T18:28:07.2647765Z   clean: true
+2026-12-31T18:28:07.2648189Z   sparse-checkout-cone-mode: true
+2026-12-31T18:28:07.2648721Z   fetch-depth: 1
+2026-12-31T18:28:07.2649148Z   fetch-tags: false
+2026-12-31T18:28:07.2649586Z   show-progress: true
+2026-12-31T18:28:07.2650033Z   lfs: false
+2026-12-31T18:28:07.2650422Z   submodules: false
+2026-12-31T18:28:07.2650864Z   set-safe-directory: true
+2026-12-31T18:28:07.2651360Z   allow-unsafe-pr-checkout: false
+2026-12-31T18:28:07.2652140Z env:
+2026-12-31T18:28:07.2652518Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:28:07.2652958Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:28:07.2653444Z ##[endgroup]
+2026-12-31T18:28:07.4141368Z Syncing repository: Mohamed1000578/alfareed
+2026-12-31T18:28:07.4143165Z ##[group]Getting Git version info
+2026-12-31T18:28:07.4143812Z Working directory is 'D:\a\alfareed\alfareed'
+2026-12-31T18:28:07.4905229Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-12-31T18:28:07.8168548Z git version 2.56.1.windows.2
+2026-12-31T18:28:07.8213885Z ##[endgroup]
+2026-12-31T18:28:07.8233395Z Temporarily overriding HOME='D:\a\_temp\9cae7384-596d-44a6-a2c7-e9c16c6c32a1' before making global git config changes
+2026-12-31T18:28:07.8235259Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-31T18:28:07.8243827Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\alfareed\alfareed
+2026-12-31T18:28:07.8854456Z Deleting the contents of 'D:\a\alfareed\alfareed'
+2026-12-31T18:28:07.8860344Z ##[group]Initializing the repository
+2026-12-31T18:28:07.8869465Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\alfareed\alfareed
+2026-12-31T18:28:07.9650197Z Initialized empty Git repository in D:/a/alfareed/alfareed/.git/
+2026-12-31T18:28:07.9695052Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/Mohamed1000578/alfareed
+2026-12-31T18:28:08.0238342Z ##[endgroup]
+2026-12-31T18:28:08.0239903Z ##[group]Disabling automatic garbage collection
+2026-12-31T18:28:08.0246096Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+2026-12-31T18:28:08.0590210Z ##[endgroup]
+2026-12-31T18:28:08.0591917Z ##[group]Setting up auth
+2026-12-31T18:28:08.0601005Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-31T18:28:08.0950021Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-31T18:28:09.4662210Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-31T18:28:09.5033166Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-31T18:28:10.0274023Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-31T18:28:10.0643608Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-31T18:28:10.5905605Z [command]"C:\Program Files\Git\bin\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+2026-12-31T18:28:10.6288892Z ##[endgroup]
+2026-12-31T18:28:10.6289404Z ##[group]Fetching the repository
+2026-12-31T18:28:10.6310231Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +858064be40234c636537861dd0d64f52ddcf21a1:refs/remotes/origin/winst
+2026-12-31T18:28:12.4384769Z From https://github.com/Mohamed1000578/alfareed
+2026-12-31T18:28:12.4385668Z  * [new ref]         858064be40234c636537861dd0d64f52ddcf21a1 -> origin/winst
+2026-12-31T18:28:12.4420785Z ##[endgroup]
+2026-12-31T18:28:12.4421167Z ##[group]Determining the checkout info
+2026-12-31T18:28:12.4424044Z ##[endgroup]
+2026-12-31T18:28:12.4438869Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+2026-12-31T18:28:12.4903136Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+2026-12-31T18:28:12.5325049Z ##[group]Checking out the ref
+2026-12-31T18:28:12.5334102Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force -B winst refs/remotes/origin/winst
+2026-12-31T18:28:12.6939341Z Switched to a new branch 'winst'
+2026-12-31T18:28:12.6956910Z branch 'winst' set up to track 'origin/winst'.
+2026-12-31T18:28:12.7017988Z ##[endgroup]
+2026-12-31T18:28:12.7446443Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+2026-12-31T18:28:12.7860670Z 858064be40234c636537861dd0d64f52ddcf21a1
+2026-12-31T18:28:12.8309450Z ##[group]Run $h = @{ Authorization = "***"; Accept = "application/vnd.github+json" }
+2026-12-31T18:28:12.8310823Z [36;1m$h = @{ Authorization = "***"; Accept = "application/vnd.github+json" }[0m
+2026-12-31T18:28:12.8311990Z [36;1m$r = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/v1.1.0"[0m
+2026-12-31T18:28:12.8313201Z [36;1m$a = $r.assets | Where-Object { $_.name -eq 'alfareed-setup.exe' } | Select-Object -First 1[0m
+2026-12-31T18:28:12.8314795Z [36;1mcurl.exe -sSL -H "Authorization: ***" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\old.exe" $a.url[0m
+2026-12-31T18:28:12.8315771Z [36;1m$sz = (Get-Item "$env:RUNNER_TEMP\old.exe").Length[0m
+2026-12-31T18:28:12.8317097Z [36;1m"downloaded: $sz"[0m
+2026-12-31T18:28:12.8317672Z [36;1mif ($sz -lt 600000000) { throw "download looks wrong: $sz bytes" }[0m
+2026-12-31T18:28:12.8594045Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-31T18:28:12.8594444Z env:
+2026-12-31T18:28:12.8594637Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:28:12.8594855Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:28:12.8597341Z   GH_TOKEN: ***
+2026-12-31T18:28:12.8597545Z ##[endgroup]
+2026-12-31T18:28:16.9064034Z downloaded: 643844595
+2026-12-31T18:28:16.9943659Z ##[group]Run $p = "$env:RUNNER_TEMP\payload"
+2026-12-31T18:28:16.9944137Z [36;1m$p = "$env:RUNNER_TEMP\payload"[0m
+2026-12-31T18:28:16.9944638Z [36;1m& "C:\Program Files\7-Zip\7z.exe" x "$env:RUNNER_TEMP\old.exe" "-o$p" -y | Select-Object -Last 1[0m
+2026-12-31T18:28:16.9945132Z [36;1mCopy-Item inst\code.dat "$p\code.dat" -Force[0m
+2026-12-31T18:28:16.9945494Z [36;1mCopy-Item inst\alfareed.pyw "$p\alfareed.pyw" -Force[0m
+2026-12-31T18:28:16.9945976Z [36;1m"code.dat sha256: $((Get-FileHash "$p\code.dat" -Algorithm SHA256).Hash.ToLower())"[0m
+2026-12-31T18:28:16.9946503Z [36;1m# محرك تحويل الكتب: llama.cpp لويندوز CPU (كل الـDLLs مع الخادم)[0m
+2026-12-31T18:28:16.9946875Z [36;1m$zip = "$env:RUNNER_TEMP\llama.zip"[0m
+2026-12-31T18:28:16.9947463Z [36;1mcurl.exe -sSL -o $zip "https://github.com/ggml-org/llama.cpp/releases/download/b13842/llama-b13842-bin-win-cpu-x64.zip"[0m
+2026-12-31T18:28:16.9948057Z [36;1m$ocr = Join-Path $p 'bin\ocr'[0m
+2026-12-31T18:28:16.9948450Z [36;1mNew-Item -ItemType Directory -Force -Path $ocr | Out-Null[0m
+2026-12-31T18:28:16.9948933Z [36;1m& "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "*.dll" | Select-Object -Last 1[0m
+2026-12-31T18:28:16.9949476Z [36;1m& "C:\Program Files\7-Zip\7z.exe" e $zip "-o$ocr" -y "llama-server.exe" | Select-Object -Last 1[0m
+2026-12-31T18:28:16.9950111Z [36;1mMove-Item (Join-Path $ocr 'llama-server.exe') (Join-Path $ocr '3f9a1c7d5b2e8046af31c9d2e7b45a18.exe') -Force[0m
+2026-12-31T18:28:16.9950855Z [36;1m"ocr files: $((Get-ChildItem $ocr | Measure-Object).Count) | bytes: $((Get-ChildItem $ocr | Measure-Object Length -Sum).Sum)"[0m
+2026-12-31T18:28:16.9951376Z [36;1m# pypdfium2: رسم صفحات PDF[0m
+2026-12-31T18:28:16.9951782Z [36;1mNew-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\wheels" | Out-Null[0m
+2026-12-31T18:28:16.9952602Z [36;1mpython -m pip download pypdfium2 Pillow --only-binary=:all: --platform win_amd64 --python-version 3.11 --no-deps -d "$env:RUNNER_TEMP\wheels" | Select-Object -Last 2[0m
+2026-12-31T18:28:16.9953348Z [36;1mforeach ($w in (Get-ChildItem "$env:RUNNER_TEMP\wheels\*.whl")) {[0m
+2026-12-31T18:28:16.9953696Z [36;1m  "wheel: $($w.Name)"[0m
+2026-12-31T18:28:16.9954006Z [36;1m  Copy-Item $w.FullName "$env:RUNNER_TEMP\w.zip" -Force[0m
+2026-12-31T18:28:16.9954586Z [36;1m  Expand-Archive -Path "$env:RUNNER_TEMP\w.zip" -DestinationPath (Join-Path $p 'python\Lib\site-packages') -Force[0m
+2026-12-31T18:28:16.9955082Z [36;1m}[0m
+2026-12-31T18:28:16.9955571Z [36;1m"pdfium: $((Get-ChildItem (Join-Path $p 'python\Lib\site-packages\pypdfium2*') -Recurse | Measure-Object Length -Sum).Sum) bytes"[0m
+2026-12-31T18:28:16.9956167Z [36;1m# ملفات مش بتشتغل وقت التشغيل: ترويسات ومكتبات ثابتة ووصفات أنواع[0m
+2026-12-31T18:28:16.9956646Z [36;1m$dead = Get-ChildItem $p -Recurse -File -ErrorAction SilentlyContinue | Where-Object {[0m
+2026-12-31T18:28:16.9957122Z [36;1m  # .pyi ممنوعة من الحذف: lazy_loader بيقراها وقت الاستيراد ويرمي[0m
+2026-12-31T18:28:16.9957508Z [36;1m  # ValueError لو مش موجودة (librosa بتستعملها) — ثبتها بفحص فعلي[0m
+2026-12-31T18:28:16.9957941Z [36;1m  $_.Extension -in @('.lib', '.a', '.h', '.hpp', '.c', '.cpp', '.pyx', '.pxd') -and[0m
+2026-12-31T18:28:16.9958322Z [36;1m  $_.FullName -notmatch '\\bin\\'[0m
+2026-12-31T18:28:16.9958564Z [36;1m}[0m
+2026-12-31T18:28:16.9958749Z [36;1m$deadCount = @($dead).Count[0m
+2026-12-31T18:28:16.9959128Z [36;1m$deadBytes = ($dead | Measure-Object Length -Sum).Sum[0m
+2026-12-31T18:28:16.9959856Z [36;1mforeach ($f in $dead) { Remove-Item $f.FullName -Force -ErrorAction SilentlyContinue }[0m
+2026-12-31T18:28:16.9960528Z [36;1m$incDirs = Get-ChildItem $p -Recurse -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'include' }[0m
+2026-12-31T18:28:16.9961050Z [36;1m$incFiles = 0[0m
+2026-12-31T18:28:16.9963305Z [36;1mforeach ($d in $incDirs) { $incFiles += @(Get-ChildItem $d.FullName -Recurse -File).Count; Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }[0m
+2026-12-31T18:28:16.9964363Z [36;1m"non-runtime files removed: $deadCount | bytes: $deadBytes | include dirs: $(@($incDirs).Count) | include files: $incFiles"[0m
+2026-12-31T18:28:16.9964959Z [36;1m# تقليم أجزاء torch اللي مش بتشتغل في برنامج الفصل: بناء النماذج[0m
+2026-12-31T18:28:16.9965361Z [36;1m# والتدريب والتوزيع والتصدير. بوابة الاستيراد بعدها بتمنع أي كسر.[0m
+2026-12-31T18:28:16.9965778Z [36;1m# distributed مش بيتشال: functorch بيعتمد عليه وبيقع الاستيراد[0m
+2026-12-31T18:28:16.9966144Z [36;1m$trim = @('_inductor','_dynamo')[0m
+2026-12-31T18:28:16.9966401Z [36;1m$trimCount = 0[0m
+2026-12-31T18:28:16.9966626Z [36;1mforeach ($t in $trim) {[0m
+2026-12-31T18:28:16.9966944Z [36;1m  $tp = Join-Path $p "python\Lib\site-packages\torch\$t"[0m
+2026-12-31T18:28:16.9967272Z [36;1m  if (Test-Path $tp) {[0m
+2026-12-31T18:28:16.9967583Z [36;1m    $trimCount += @(Get-ChildItem $tp -Recurse -File).Count[0m
+2026-12-31T18:28:16.9968039Z [36;1m    Remove-Item $tp -Recurse -Force -ErrorAction SilentlyContinue[0m
+2026-12-31T18:28:16.9968382Z [36;1m  }[0m
+2026-12-31T18:28:16.9968568Z [36;1m}[0m
+2026-12-31T18:28:16.9968765Z [36;1m"torch trimmed files: $trimCount"[0m
+2026-12-31T18:28:16.9969078Z [36;1m# تجميع حزم بايثون النقية في أرشيفات: عدد ملفات أقل بنفس الوظائف[0m
+2026-12-31T18:28:16.9969417Z [36;1m$py = Join-Path $p 'python\python.exe'[0m
+2026-12-31T18:28:16.9969813Z [36;1m& $py inst\pack.py $p "$env:RUNNER_TEMP\packed.txt" | Select-Object -Last 45[0m
+2026-12-31T18:28:16.9970422Z [36;1m$names = @(Get-Content "$env:RUNNER_TEMP\packed.txt" -ErrorAction SilentlyContinue | Where-Object { $_ })[0m
+2026-12-31T18:28:16.9970909Z [36;1m"packed packages: $($names.Count)"[0m
+2026-12-31T18:28:16.9971192Z [36;1mif ($names.Count -gt 0) {[0m
+2026-12-31T18:28:16.9971469Z [36;1m  & $py inst\packcheck.py @names[0m
+2026-12-31T18:28:16.9971842Z [36;1m  if ($LASTEXITCODE -ne 0) { throw 'a packed package failed to import' }[0m
+2026-12-31T18:28:16.9972203Z [36;1m}[0m
+2026-12-31T18:28:16.9972445Z [36;1m# بوابة استيراد كاملة بعد التقليم والتجميع: أي حزمة مش بتفتح = فشل[0m
+2026-12-31T18:28:16.9972766Z [36;1m& $py inst\importcheck.py[0m
+2026-12-31T18:28:16.9973139Z [36;1mif ($LASTEXITCODE -ne 0) { throw 'importcheck failed after stripping/packing' }[0m
+2026-12-31T18:28:16.9973536Z [36;1m# أدوات مجلد bin بأسماء مبهمة[0m
+2026-12-31T18:28:16.9973995Z [36;1mMove-Item (Join-Path $p 'bin\ffmpeg.exe') (Join-Path $p 'bin\8d41c0b6e29f7a53d1c86b04f9a2e715.exe') -Force[0m
+2026-12-31T18:28:16.9974661Z [36;1mMove-Item (Join-Path $p 'bin\yt-dlp.exe') (Join-Path $p 'bin\c57e2a90b13d8f46e0a4c9b7d2165f83.exe') -Force[0m
+2026-12-31T18:28:16.9975116Z [36;1m# مسح ملفات الرخصة والنسب من كل الحزم[0m
+2026-12-31T18:28:16.9975746Z [36;1m$lic = Get-ChildItem $p -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(LICEN[SC]E|LICENCE|COPYING|NOTICE|COPYRIGHT)' }[0m
+2026-12-31T18:28:16.9976355Z [36;1m$licCount = @($lic).Count[0m
+2026-12-31T18:28:16.9976656Z [36;1m$licBytes = ($lic | Measure-Object Length -Sum).Sum[0m
+2026-12-31T18:28:16.9977104Z [36;1mforeach ($f in $lic) { Remove-Item $f.FullName -Force -ErrorAction SilentlyContinue }[0m
+2026-12-31T18:28:16.9977830Z [36;1m$licDirs = Get-ChildItem $p -Recurse -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(licenses?|licences?)$' }[0m
+2026-12-31T18:28:16.9978593Z [36;1mforeach ($d in $licDirs) { Remove-Item $d.FullName -Recurse -Force -ErrorAction SilentlyContinue }[0m
+2026-12-31T18:28:16.9979342Z [36;1m"license files removed: $licCount | bytes: $licBytes | license dirs: $(@($licDirs).Count)"[0m
+2026-12-31T18:28:16.9979799Z [36;1m# قاعدة ثابتة: نماذج أدوات الفصل والتنقية تفضل جوه المثبت[0m
+2026-12-31T18:28:16.9980201Z [36;1m$sep = Join-Path $p 'models\vocal_extraction\bs_roformer_leap_voc.ckpt'[0m
+2026-12-31T18:28:16.9980694Z [36;1mif (-not (Test-Path $sep)) { throw 'separation model missing from the payload' }[0m
+2026-12-31T18:28:16.9981868Z [36;1m$sepSize = (Get-Item $sep).Length[0m
+2026-12-31T18:28:16.9982193Z [36;1m"separation model bytes: $sepSize"[0m
+2026-12-31T18:28:16.9982599Z [36;1mif ($sepSize -ne 238220459) { throw "separation model size changed: $sepSize" }[0m
+2026-12-31T18:28:17.0049699Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-31T18:28:17.0050046Z env:
+2026-12-31T18:28:17.0050235Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:28:17.0050442Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:28:17.0050678Z ##[endgroup]
+2026-12-31T18:28:29.6977976Z Compressed: 643844595
+2026-12-31T18:28:29.7560057Z code.dat sha256: 8e94b636160c1595f095dd47f3bfa36cf19633d08568da25d74b71c9f7d032aa
+2026-12-31T18:28:30.8216648Z Compressed: 27846331
+2026-12-31T18:28:30.8369481Z Compressed: 27846331
+2026-12-31T18:28:30.8711139Z ocr files: 30 | bytes: 56613888
+2026-12-31T18:28:36.2865162Z Saved d:\a\_temp\wheels\pillow-13.0.0-cp311-cp311-win_amd64.whl
+2026-12-31T18:28:36.2865793Z Successfully downloaded pypdfium2 Pillow
+2026-12-31T18:28:36.2964500Z wheel: pillow-13.0.0-cp311-cp311-win_amd64.whl
+2026-12-31T18:28:36.8199266Z wheel: pypdfium2-5.16.1-py3-none-win_amd64.whl
+2026-12-31T18:28:36.9496035Z pdfium: 8737628 bytes
+2026-12-31T18:28:37.8003632Z non-runtime files removed: 545 | bytes: 50327262 | include dirs: 0 | include files: 0
+2026-12-31T18:28:37.8686671Z torch trimmed files: 515
+2026-12-31T18:28:39.4681661Z   pymss_core               reads own data files
+2026-12-31T18:28:39.4682051Z   pymss_plugin_manager     has 
+2026-12-31T18:28:39.4682780Z   pypdfium2                has .json
+2026-12-31T18:28:39.4683381Z   pypdfium2_raw            has .dll,.json
+2026-12-31T18:28:39.4684655Z   scipy                    reads own data files
+2026-12-31T18:28:39.4685055Z   scipy.libs               has .dll
+2026-12-31T18:28:39.4685727Z   setuptools               installer tool
+2026-12-31T18:28:39.4686364Z   sklearn                  reads own data files
+2026-12-31T18:28:39.4686879Z   soxr                     has .pyd
+2026-12-31T18:28:39.4687479Z   soxr.libs                has .dll
+2026-12-31T18:28:39.4688022Z   sympy                    has .al,.g4,.lark,.txt,.xsl
+2026-12-31T18:28:39.4688783Z   sympy-1.14.0.data        has .1
+2026-12-31T18:28:39.4689403Z   tokenizers               has .css,.pyd,.typed
+2026-12-31T18:28:39.4690058Z   torch                    reads own data files
+2026-12-31T18:28:39.4690381Z 
+2026-12-31T18:28:39.4690995Z _pth now:
+2026-12-31T18:28:39.4691507Z python311.zip
+2026-12-31T18:28:39.4692442Z .
+2026-12-31T18:28:39.4692720Z Lib\site-packages
+2026-12-31T18:28:39.4693536Z import site
+2026-12-31T18:28:39.4694144Z Lib\site-packages\_distutils_hack.zip
+2026-12-31T18:28:39.4695127Z Lib\site-packages\_yaml.zip
+2026-12-31T18:28:39.4695511Z Lib\site-packages\aifc.zip
+2026-12-31T18:28:39.4695964Z Lib\site-packages\anyio.zip
+2026-12-31T18:28:39.4697218Z Lib\site-packages\audioread.zip
+2026-12-31T18:28:39.4697949Z Lib\site-packages\cffi.zip
+2026-12-31T18:28:39.4698381Z Lib\site-packages\click.zip
+2026-12-31T18:28:39.4698979Z Lib\site-packages\cloudpickle.zip
+2026-12-31T18:28:39.4699740Z Lib\site-packages\colorama.zip
+2026-12-31T18:28:39.4700299Z Lib\site-packages\decorator.zip
+2026-12-31T18:28:39.4700738Z Lib\site-packages\exceptiongroup.zip
+2026-12-31T18:28:39.4701905Z Lib\site-packages\filelock.zip
+2026-12-31T18:28:39.4702908Z Lib\site-packages\flatbuffers.zip
+2026-12-31T18:28:39.4703797Z Lib\site-packages\fsspec.zip
+2026-12-31T18:28:39.4705050Z Lib\site-packages\functorch.zip
+2026-12-31T18:28:39.4707328Z Lib\site-packages\h11.zip
+2026-12-31T18:28:39.4708077Z Lib\site-packages\httpcore2.zip
+2026-12-31T18:28:39.4708500Z Lib\site-packages\httpx2.zip
+2026-12-31T18:28:39.4708890Z Lib\site-packages\idna.zip
+2026-12-31T18:28:39.4709446Z Lib\site-packages\jinja2.zip
+2026-12-31T18:28:39.4709993Z Lib\site-packages\joblib.zip
+2026-12-31T18:28:39.4710401Z Lib\site-packages\lazy_loader.zip
+2026-12-31T18:28:39.4710922Z Lib\site-packages\mpmath.zip
+2026-12-31T18:28:39.4711277Z Lib\site-packages\narwhals.zip
+2026-12-31T18:28:39.4711875Z Lib\site-packages\pa
+2026-12-31T18:28:39.4807926Z packed packages: 33
+2026-12-31T18:28:45.8608222Z OK    _distutils_hack
+2026-12-31T18:28:45.8608709Z OK    _yaml
+2026-12-31T18:28:45.8608902Z OK    aifc
+2026-12-31T18:28:45.8609083Z OK    anyio
+2026-12-31T18:28:45.8609264Z OK    audioread
+2026-12-31T18:28:45.8609455Z OK    cffi
+2026-12-31T18:28:45.8609632Z OK    click
+2026-12-31T18:28:45.8609861Z OK    cloudpickle
+2026-12-31T18:28:45.8610065Z OK    colorama
+2026-12-31T18:28:45.8610285Z OK    decorator
+2026-12-31T18:28:45.8610473Z OK    exceptiongroup
+2026-12-31T18:28:45.8610681Z OK    filelock
+2026-12-31T18:28:45.8610857Z OK    flatbuffers
+2026-12-31T18:28:45.8611037Z OK    fsspec
+2026-12-31T18:28:45.8611214Z OK    functorch
+2026-12-31T18:28:45.8611386Z OK    h11
+2026-12-31T18:28:45.8611554Z OK    httpcore2
+2026-12-31T18:28:45.8611727Z OK    httpx2
+2026-12-31T18:28:45.8611901Z OK    idna
+2026-12-31T18:28:45.8612069Z OK    jinja2
+2026-12-31T18:28:45.8612258Z OK    joblib
+2026-12-31T18:28:45.8612432Z OK    lazy_loader
+2026-12-31T18:28:45.8612621Z OK    mpmath
+2026-12-31T18:28:45.8612803Z OK    narwhals
+2026-12-31T18:28:45.8612987Z OK    packaging
+2026-12-31T18:28:45.8613184Z OK    platformdirs
+2026-12-31T18:28:45.8613377Z OK    pooch
+2026-12-31T18:28:45.8613547Z OK    pypdf
+2026-12-31T18:28:45.8613723Z OK    pypdfium2_cfg
+2026-12-31T18:28:45.8613922Z OK    pypdfium2_cli
+2026-12-31T18:28:45.8614105Z OK    requests
+2026-12-31T18:28:45.8614284Z OK    sunau
+2026-12-31T18:28:45.8614476Z OK    truststore
+2026-12-31T18:28:45.8614662Z failed: []
+2026-12-31T18:28:54.7965401Z OK    Crypto
+2026-12-31T18:28:54.7965785Z OK    PIL
+2026-12-31T18:28:54.7966029Z OK    certifi
+2026-12-31T18:28:54.7966293Z OK    faster_whisper
+2026-12-31T18:28:54.7966608Z OK    numpy
+2026-12-31T18:28:54.7966844Z OK    onnxruntime
+2026-12-31T18:28:54.7967097Z OK    pymss
+2026-12-31T18:28:54.7967331Z OK    pypdf
+2026-12-31T18:28:54.7967556Z OK    pypdfium2
+2026-12-31T18:28:54.7967863Z OK    torch
+2026-12-31T18:28:54.7968105Z OK    tqdm
+2026-12-31T18:28:54.7968339Z OK    wx
+2026-12-31T18:28:54.7968581Z OK    librosa
+2026-12-31T18:28:54.7968834Z OK    soundfile
+2026-12-31T18:28:54.7969065Z OK    ctranslate2
+2026-12-31T18:28:54.7969302Z OK    av
+2026-12-31T18:28:54.7969520Z OK    numba
+2026-12-31T18:28:54.7969736Z OK    scipy
+2026-12-31T18:28:54.7969954Z OK    sklearn
+2026-12-31T18:28:54.7970188Z OK    sympy
+2026-12-31T18:28:54.7970420Z OK    llvmlite
+2026-12-31T18:28:54.7970678Z OK    tokenizers
+2026-12-31T18:28:54.7970936Z OK    huggingface_hub
+2026-12-31T18:28:54.7971206Z failed: []
+2026-12-31T18:28:56.0184015Z license files removed: 203 | bytes: 937986 | license dirs: 63
+2026-12-31T18:28:56.0226632Z separation model bytes: 238220459
+2026-12-31T18:28:56.0649096Z ##[group]Run choco install nsis -y --no-progress | Select-Object -Last 2
+2026-12-31T18:28:56.0649690Z [36;1mchoco install nsis -y --no-progress | Select-Object -Last 2[0m
+2026-12-31T18:28:56.0650118Z [36;1m& "C:\Program Files (x86)\NSIS\makensis.exe" /VERSION[0m
+2026-12-31T18:28:56.0718292Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-31T18:28:56.0718647Z env:
+2026-12-31T18:28:56.0718836Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:28:56.0719055Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:28:56.0719279Z ##[endgroup]
+2026-12-31T18:29:07.1976182Z Chocolatey installed 2/2 packages. 
+2026-12-31T18:29:07.1979241Z  See the log for details (C:\ProgramData\chocolatey\logs\chocolatey.log).
+2026-12-31T18:29:07.3382454Z v3.13
+2026-12-31T18:29:07.3643643Z ##[group]Run $av = Get-Content inst\appver.txt
+2026-12-31T18:29:07.3644120Z [36;1m$av = Get-Content inst\appver.txt[0m
+2026-12-31T18:29:07.3644492Z [36;1m$ver = $av[0].Trim(); $ver4 = $av[1].Trim(); $verar = $av[2].Trim()[0m
+2026-12-31T18:29:07.3644850Z [36;1m"appver: $ver | $ver4 | $verar"[0m
+2026-12-31T18:29:07.3645260Z [36;1m# قائمة ملفات بصيغة NSIS: أمر File لكل ملف، فشريط التثبيت بيتحرك مع الشغل الحقيقي[0m
+2026-12-31T18:29:07.3645678Z [36;1m$root = "$env:RUNNER_TEMP\payload"[0m
+2026-12-31T18:29:07.3645984Z [36;1m$skip = @('manifest.txt', 'inst-list.txt')[0m
+2026-12-31T18:29:07.3646363Z [36;1m$groups = Get-ChildItem $root -Recurse -File | Where-Object {[0m
+2026-12-31T18:29:07.3647117Z [36;1m  $_.Name -notin $skip -and $_.Extension -ne '.pyc' -and $_.FullName -notmatch '\\alf\\' -and $_.FullName -notmatch '__pycache__' -and $_.FullName -notmatch '\\\$PLUGINSDIR'[0m
+2026-12-31T18:29:07.3647797Z [36;1m} | Group-Object DirectoryName[0m
+2026-12-31T18:29:07.3648217Z [36;1m$list = New-Object System.Collections.Generic.List[string][0m
+2026-12-31T18:29:07.3648566Z [36;1mforeach ($g in $groups) {[0m
+2026-12-31T18:29:07.3648880Z [36;1m  $rel = $g.Name.Substring($root.Length).TrimStart('\')[0m
+2026-12-31T18:29:07.3649385Z [36;1m  if ($rel) { $list.Add('SetOutPath "$INSTDIR\' + $rel + '"') } else { $list.Add('SetOutPath "$INSTDIR"') }[0m
+2026-12-31T18:29:07.3649975Z [36;1m  foreach ($f in $g.Group) { $list.Add('File "/oname=' + $f.Name + '" "' + $f.FullName + '"') }[0m
+2026-12-31T18:29:07.3650374Z [36;1m}[0m
+2026-12-31T18:29:07.3650832Z [36;1m[System.IO.File]::WriteAllLines("$env:RUNNER_TEMP\files.nsi", $list, (New-Object System.Text.UTF8Encoding($true)))[0m
+2026-12-31T18:29:07.3651512Z [36;1m"file instructions: $(@($list | Where-Object { $_ -like 'File *' }).Count) | dirs: $($groups.Count)"[0m
+2026-12-31T18:29:07.3652038Z [36;1m$nsi = Get-Content inst\build.nsi -Raw -Encoding UTF8[0m
+2026-12-31T18:29:07.3652388Z [36;1m$nsi = $nsi.Replace('__VER4__', $ver4)[0m
+2026-12-31T18:29:07.3652688Z [36;1m$nsi = $nsi.Replace('__VERAR__', $verar)[0m
+2026-12-31T18:29:07.3652980Z [36;1m$nsi = $nsi.Replace('__VER__', $ver)[0m
+2026-12-31T18:29:07.3653320Z [36;1m$nsi = $nsi.Replace('__SRC__', "$env:RUNNER_TEMP\payload")[0m
+2026-12-31T18:29:07.3653752Z [36;1m$nsi = $nsi.Replace('__OUT__', "$env:RUNNER_TEMP\alfareed-setup.exe")[0m
+2026-12-31T18:29:07.3654282Z [36;1m$nsi = $nsi.Replace('__LIST__', "$env:RUNNER_TEMP\files.nsi")[0m
+2026-12-31T18:29:07.3655089Z [36;1m[System.IO.File]::WriteAllText("$env:RUNNER_TEMP\build.nsi", $nsi, (New-Object System.Text.UTF8Encoding($true)))[0m
+2026-12-31T18:29:07.3655690Z [36;1m& "C:\Program Files (x86)\NSIS\makensis.exe" "$env:RUNNER_TEMP\build.nsi"[0m
+2026-12-31T18:29:07.3656157Z [36;1mif ($LASTEXITCODE -ne 0) { throw "makensis failed: $LASTEXITCODE" }[0m
+2026-12-31T18:29:07.3656566Z [36;1m$f = Get-Item "$env:RUNNER_TEMP\alfareed-setup.exe"[0m
+2026-12-31T18:29:07.3656890Z [36;1m"built bytes: $($f.Length)"[0m
+2026-12-31T18:29:07.3657261Z [36;1m"sha256: $((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())"[0m
+2026-12-31T18:29:07.3657631Z [36;1m$vi = $f.VersionInfo[0m
+2026-12-31T18:29:07.3657924Z [36;1m"installer product version: $($vi.ProductVersion)"[0m
+2026-12-31T18:29:07.3658275Z [36;1m"installer file version: $($vi.FileVersion)"[0m
+2026-12-31T18:29:07.3658776Z [36;1mif ($vi.ProductVersion -ne $ver) { throw "installer version mismatch: $($vi.ProductVersion) != $ver" }[0m
+2026-12-31T18:29:07.3727263Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-31T18:29:07.3727606Z env:
+2026-12-31T18:29:07.3727793Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:29:07.3728006Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:29:07.3728223Z ##[endgroup]
+2026-12-31T18:29:07.7289719Z appver: 1.2.4 | 1.2.4.0 | ١٫٢٫٤
+2026-12-31T18:29:08.6236932Z file instructions: 7699 | dirs: 979
+2026-12-31T18:29:08.6558315Z Processing config: C:\Program Files (x86)\NSIS\nsisconf.nsh
+2026-12-31T18:29:08.6653365Z Processing script file: "D:\a\_temp\build.nsi" (UTF8)
+2026-12-31T18:32:14.8925923Z 
+2026-12-31T18:32:14.8926489Z Processed 1 file, writing output (x86-unicode):
+2026-12-31T18:32:14.8938828Z warning 6012: label "inst_checkfail" not used
+2026-12-31T18:32:14.9091732Z 
+2026-12-31T18:32:14.9092062Z Output: "D:\a\_temp\alfareed-setup.exe"
+2026-12-31T18:32:15.0152924Z Install: 5 pages (320 bytes), 1 section (2072 bytes), 10013 instructions (280364 bytes), 6187 strings (275878 bytes), 1 language table (266 bytes).
+2026-12-31T18:32:15.0153915Z Uninstall: 2 pages (192 bytes), 1 section (2072 bytes), 242 instructions (6776 bytes), 255 strings (15432 bytes), 1 language table (254 bytes).
+2026-12-31T18:32:15.0154564Z Datablock optimizer saved 544545 bytes (~0.0%).
+2026-12-31T18:32:15.0154790Z 
+2026-12-31T18:32:15.0154934Z Using zlib compression.
+2026-12-31T18:32:15.0155098Z 
+2026-12-31T18:32:15.0155258Z EXE header size:               53760 / 39936 bytes
+2026-12-31T18:32:15.0155678Z Install code:                  99747 / 559364 bytes
+2026-12-31T18:32:15.0156051Z Install data:              665443674 / 1509757684 bytes
+2026-12-31T18:32:15.0156420Z Uninstall code+data:           17228 / 21549 bytes
+2026-12-31T18:32:17.6463235Z CRC (0x2716EC52):                  4 / 4 bytes
+2026-12-31T18:32:17.6463523Z 
+2026-12-31T18:32:17.6463809Z Total size:                665614413 / 1510378537 bytes (44.0%)
+2026-12-31T18:32:17.6464459Z 
+2026-12-31T18:32:17.6466976Z 1 warning:
+2026-12-31T18:32:17.6467568Z   6012: label "inst_checkfail" not used
+2026-12-31T18:32:17.6615963Z built bytes: 665614413
+2026-12-31T18:32:18.5449938Z sha256: b304fe9ab4d9d4b30c2d3f2cbd20df04a1ac707a35a158487bf07fbb60acba5c
+2026-12-31T18:32:19.0662016Z installer product version: 1.2.4
+2026-12-31T18:32:19.0670647Z installer file version: 1.2.4
+2026-12-31T18:32:19.1151777Z ##[group]Run $exe = "$env:RUNNER_TEMP\alfareed-setup.exe"
+2026-12-31T18:32:19.1152396Z [36;1m$exe = "$env:RUNNER_TEMP\alfareed-setup.exe"[0m
+2026-12-31T18:32:19.1152829Z [36;1m$sw = [System.Diagnostics.Stopwatch]::StartNew()[0m
+2026-12-31T18:32:19.1153323Z [36;1m$ip = Start-Process -FilePath $exe -ArgumentList "/S" -PassThru[0m
+2026-12-31T18:32:19.1153908Z [36;1mif (-not $ip.WaitForExit(1800000)) { $ip.Kill(); throw 'installer did not finish' }[0m
+2026-12-31T18:32:19.1154371Z [36;1m$sw.Stop()[0m
+2026-12-31T18:32:19.1154773Z [36;1m"installer exit: $($ip.ExitCode) | seconds: $([math]::Round($sw.Elapsed.TotalSeconds,1))"[0m
+2026-12-31T18:32:19.1155261Z [36;1mStart-Sleep -Seconds 3[0m
+2026-12-31T18:32:19.1155646Z [36;1m$root = Join-Path $env:LOCALAPPDATA 'Programs\الفريد'[0m
+2026-12-31T18:32:19.1156303Z [36;1mif (-not (Test-Path (Join-Path $root 'python\pythonw.exe'))) { throw 'install did not produce the app' }[0m
+2026-12-31T18:32:19.1157084Z [36;1m"ocr dir: $((Get-ChildItem (Join-Path $root 'bin\ocr') | Measure-Object).Count) files"[0m
+2026-12-31T18:32:19.1158105Z [36;1m"engine exe: $(Test-Path (Join-Path $root 'bin\ocr\3f9a1c7d5b2e8046af31c9d2e7b45a18.exe'))"[0m
+2026-12-31T18:32:19.1158980Z [36;1m"bin tools: $(Test-Path (Join-Path $root 'bin\8d41c0b6e29f7a53d1c86b04f9a2e715.exe')) $(Test-Path (Join-Path $root 'bin\c57e2a90b13d8f46e0a4c9b7d2165f83.exe'))"[0m
+2026-12-31T18:32:19.1159799Z [36;1m"pdfium: $(Test-Path (Join-Path $root 'python\Lib\site-packages\pypdfium2'))"[0m
+2026-12-31T18:32:19.1160509Z [36;1mGet-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue[0m
+2026-12-31T18:32:19.1161070Z [36;1mStart-Sleep -Seconds 5[0m
+2026-12-31T18:32:19.1161453Z [36;1m$data = Join-Path $env:LOCALAPPDATA 'الفريد'[0m
+2026-12-31T18:32:19.1161965Z [36;1mRemove-Item (Join-Path $data 'boot-open.flag') -Force -ErrorAction SilentlyContinue[0m
+2026-12-31T18:32:19.1162825Z [36;1m$p = Start-Process -FilePath (Join-Path $root 'python\pythonw.exe') -ArgumentList "`"$(Join-Path $root 'alfareed.pyw')`"" -WorkingDirectory $root -PassThru[0m
+2026-12-31T18:32:19.1163740Z [36;1mStart-Sleep -Seconds 35[0m
+2026-12-31T18:32:19.1164082Z [36;1m$log = Join-Path $data 'alfareed.log'[0m
+2026-12-31T18:32:19.1164420Z [36;1m"--- log tail"[0m
+2026-12-31T18:32:19.1164708Z [36;1mGet-Content $log -Tail 12[0m
+2026-12-31T18:32:19.1165151Z [36;1m$ver = Select-String -Path $log -Pattern 'بدء التشغيل' | Select-Object -Last 1[0m
+2026-12-31T18:32:19.1165633Z [36;1m"--- boot line: $ver"[0m
+2026-12-31T18:32:19.1166158Z [36;1mGet-Process python* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue[0m
+2026-12-31T18:32:19.1236354Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-31T18:32:19.1236768Z env:
+2026-12-31T18:32:19.1237021Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:32:19.1237297Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:32:19.1237581Z ##[endgroup]
+2026-12-31T18:32:49.1638145Z installer exit: 0 | seconds: 29.7
+2026-12-31T18:32:52.2074318Z ocr dir: 30 files
+2026-12-31T18:32:52.2098199Z engine exe: True
+2026-12-31T18:32:52.2108611Z bin tools: True True
+2026-12-31T18:32:52.2121861Z pdfium: True
+2026-12-31T18:33:32.2553899Z --- log tail
+2026-12-31T18:33:32.2783820Z 2026-12-31 18:33:00 | INFO | تشخيص التاب: 18 | الاسم=حفظ الإعدادات (Ctrl+Shift+H) | الصنف=Button | التركيز=نعم | ظاهر=نعم | المكان=الشريط السفلي
+2026-12-31T18:33:32.2785365Z 2026-12-31 18:33:00 | INFO | تشخيص التاب: 19 | الاسم=إلغاء (Ctrl+Shift+Z) | الصنف=Button | التركيز=نعم | ظاهر=نعم | المكان=الشريط السفلي
+2026-12-31T18:33:32.2786556Z 2026-12-31 18:33:01 | INFO | أحضرت النافذة إلى المقدمة: تم مسبقًا — تم التجاهل | المصدر=إقلاع 3200
+2026-12-31T18:33:32.2787368Z 2026-12-31 18:33:01 | INFO | فحص التحديثات فشل: HTTP Error 404: Not Found
+2026-12-31T18:33:32.2788617Z 2026-12-31 18:33:01 | INFO | العامل الدائم: مكتبات المحرك اتحملت في 3.7 ثانية
+2026-12-31T18:33:32.2792798Z 2026-12-31 18:33:02 | INFO | تسليم التركيز: تم مسبقًا — تم التجاهل | المصدر=بداية
+2026-12-31T18:33:32.2794164Z 2026-12-31 18:33:03 | INFO | تقرير الجهاز: نوع الذاكرة غير معروف | الأكواد=[2, 2]
+2026-12-31T18:33:32.2801445Z 2026-12-31 18:33:03 | INFO | الحمولة المرسلة | تسجيل كامل: {"app":"alfareed","app_version":"1.2.4","device":{"arch":"AMD64","battery":false,"board":"Microsoft Corporation Virtual Machine","cores":4,"cpu":"AMD EPYC 9V74","machine":"Microsoft Corporation Virtual Machine","machine_name":"runnervm8z2it","model":"Virtual Machine","model_name":"Virtual Machine","os":"Windows Server 2025 Datacenter (build 26100)","os_build":"10.0.26100","os_caption":"Windows Server 2025 Datacenter 24H2","os_product":"Windows Server 2025 Datacenter","pc_type":"desktop","ram":"16 GB","ram_gb":16,"screen_reader":"","username":"runneradmin","vendor":"Microsoft Corporation"},"first_run":"2026-12-31T18:33:02+00:00","install":"64aef70cd92244ee90d96cceabaa8f2a","previous_version":"","report":"runneradmin\nDesktop Microsoft Corporation Virtual Machine\nProcessor: AMD EPYC 9V74\nCores: 4\nRAM: 16 GB\nWindows Server 2025 Datacenter\n31 December 2026\n1.2.4","rereg":false,"summary":"الجهاز: Microsoft Corporation Virtual Machine · المعالج: AMD EPYC 9V74 · الذاكرة: 16 GB · اللوحة: Microsoft Corporation Virtual Machine · النظام: Windows Server 2025 Datacenter (build 26100) · التاريخ: 31 December 2026 · النسخة: 1.2.4 · المستخدم: runneradmin · قارئ الشاشة: غير معروف","test":true}
+2026-12-31T18:33:32.2808437Z 2026-12-31 18:33:03 | INFO | جسر المطور: الاتصال بالخادم موقوف (وضع الاختبار) | المسار=/register
+2026-12-31T18:33:32.2810039Z 2026-12-31 18:33:03 | INFO | تسجيل التثبيت عند بدء التشغيل: فشل، وتُعاد المحاولة في التشغيل القادم | رقم التثبيت=64aef70cd92244ee90d96cceabaa8f2a | السبب=تعذّر تسجيل التثبيت: لا يوجد اتصال بالخادم. تحقّق من الاتصال بالإنترنت ثم أعد المحاولة. | كود الحالة: 0 (فشل اتصال)
+2026-12-31T18:33:32.2811074Z 2026-12-31 18:33:03 | INFO | أحضرت النافذة إلى المقدمة: تم مسبقًا — تم التجاهل | المصدر=إقلاع 6000
+2026-12-31T18:33:32.2811736Z 2026-12-31 18:33:05 | INFO | أحجام النماذج: انتهى القياس في الخلفية | 1 مسارًا
+2026-12-31T18:33:32.2870439Z --- boot line: C:\Users\runneradmin\AppData\Local\الفريد\alfareed.log:169:2026-12-31 18:33:03 | INFO | تسجيل التثبيت عند بدء التشغيل: فشل، وتُعاد المحاولة في التشغيل القادم | رقم التثبيت=64aef70cd92244ee90d96cceabaa8f2a | السبب=تعذّر تسجيل التثبيت: لا يوجد اتصال بالخادم. تحقّق من الاتصال بالإنترنت ثم أعد المحاولة. | كود الحالة: 0 (فشل اتصال)
+2026-12-31T18:33:32.3622722Z ##[group]Run python -c "import zipfile; z=zipfile.ZipFile(r'$env:RUNNER_TEMP\code.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9); z.write(r'inst\code.dat','code.dat'); z.close()"
+2026-12-31T18:33:32.3624464Z [36;1mpython -c "import zipfile; z=zipfile.ZipFile(r'$env:RUNNER_TEMP\code.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9); z.write(r'inst\code.dat','code.dat'); z.close()"[0m
+2026-12-31T18:33:32.3625464Z [36;1m$z = Get-Item "$env:RUNNER_TEMP\code.zip"[0m
+2026-12-31T18:33:32.3625906Z [36;1m"code zip bytes: $($z.Length)"[0m
+2026-12-31T18:33:32.3626451Z [36;1m"code zip sha256: $((Get-FileHash $z.FullName -Algorithm SHA256).Hash.ToLower())"[0m
+2026-12-31T18:33:32.3627090Z [36;1m$dat = Get-FileHash "inst\code.dat" -Algorithm SHA256[0m
+2026-12-31T18:33:32.3627571Z [36;1m"code.dat sha256: $($dat.Hash.ToLower())"[0m
+2026-12-31T18:33:32.3698455Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-31T18:33:32.3698917Z env:
+2026-12-31T18:33:32.3699266Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:33:32.3699559Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:33:32.3699853Z ##[endgroup]
+2026-12-31T18:33:32.9439803Z code zip bytes: 4566650
+2026-12-31T18:33:32.9809244Z code zip sha256: 385d83ba4fff2133be1a5f5a2b6e437dd44b7aa78192a6ded84e88e1562b9386
+2026-12-31T18:33:32.9882502Z code.dat sha256: 8e94b636160c1595f095dd47f3bfa36cf19633d08568da25d74b71c9f7d032aa
+2026-12-31T18:33:33.0595931Z ##[group]Run actions/upload-artifact@v4
+2026-12-31T18:33:33.0596340Z with:
+2026-12-31T18:33:33.0596590Z   name: testsetup
+2026-12-31T18:33:33.0597030Z   path: D:\a\_temp/alfareed-setup.exe
+D:\a\_temp/code.zip
+
+2026-12-31T18:33:33.0597465Z   if-no-files-found: warn
+2026-12-31T18:33:33.0597776Z   compression-level: 6
+2026-12-31T18:33:33.0598058Z   overwrite: false
+2026-12-31T18:33:33.0598327Z   include-hidden-files: false
+2026-12-31T18:33:33.0598613Z env:
+2026-12-31T18:33:33.0598851Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:33:33.0599091Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:33:33.0599308Z ##[endgroup]
+2026-12-31T18:33:33.2490214Z (node:4480) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-31T18:33:33.2490977Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-31T18:33:33.2546729Z Multiple search paths detected. Calculating the least common ancestor of all paths
+2026-12-31T18:33:33.2549705Z The least common ancestor is D:\a\_temp. This will be the root directory of the artifact
+2026-12-31T18:33:33.2550591Z With the provided path, there will be 2 files uploaded
+2026-12-31T18:33:33.2555257Z Artifact name is valid!
+2026-12-31T18:33:33.2557025Z Root directory input is valid!
+2026-12-31T18:33:33.5631424Z Beginning upload of artifact content to blob storage
+2026-12-31T18:33:33.8483427Z (node:4480) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+2026-12-31T18:33:34.7173659Z Uploaded bytes 8388608
+2026-12-31T18:33:34.8850433Z Uploaded bytes 16777216
+2026-12-31T18:33:35.2184093Z Uploaded bytes 25165824
+2026-12-31T18:33:35.2964264Z Uploaded bytes 33554432
+2026-12-31T18:33:35.4427482Z Uploaded bytes 41943040
+2026-12-31T18:33:35.5752805Z Uploaded bytes 50331648
+2026-12-31T18:33:35.8267160Z Uploaded bytes 58720256
+2026-12-31T18:33:36.0689789Z Uploaded bytes 67108864
+2026-12-31T18:33:36.2978481Z Uploaded bytes 75497472
+2026-12-31T18:33:36.7162385Z Uploaded bytes 83886080
+2026-12-31T18:33:36.8094962Z Uploaded bytes 92274688
+2026-12-31T18:33:37.1164669Z Uploaded bytes 100663296
+2026-12-31T18:33:37.4206095Z Uploaded bytes 109051904
+2026-12-31T18:33:37.7744956Z Uploaded bytes 117440512
+2026-12-31T18:33:37.9809927Z Uploaded bytes 125829120
+2026-12-31T18:33:38.2714204Z Uploaded bytes 134217728
+2026-12-31T18:33:38.5629561Z Uploaded bytes 142606336
+2026-12-31T18:33:38.8651226Z Uploaded bytes 150994944
+2026-12-31T18:33:39.0963181Z Uploaded bytes 159383552
+2026-12-31T18:33:39.4468394Z Uploaded bytes 167772160
+2026-12-31T18:33:39.7807244Z Uploaded bytes 176160768
+2026-12-31T18:33:40.1803423Z Uploaded bytes 184549376
+2026-12-31T18:33:40.3229710Z Uploaded bytes 192937984
+2026-12-31T18:33:40.6135606Z Uploaded bytes 201326592
+2026-12-31T18:33:40.8645404Z Uploaded bytes 209715200
+2026-12-31T18:33:41.1618965Z Uploaded bytes 218103808
+2026-12-31T18:33:41.4331596Z Uploaded bytes 226492416
+2026-12-31T18:33:41.6769276Z Uploaded bytes 234881024
+2026-12-31T18:33:41.9425939Z Uploaded bytes 243269632
+2026-12-31T18:33:42.2196374Z Uploaded bytes 251658240
+2026-12-31T18:33:42.4680985Z Uploaded bytes 260046848
+2026-12-31T18:33:42.7005573Z Uploaded bytes 268435456
+2026-12-31T18:33:42.9649691Z Uploaded bytes 276824064
+2026-12-31T18:33:43.2226855Z Uploaded bytes 285212672
+2026-12-31T18:33:43.5173195Z Uploaded bytes 293601280
+2026-12-31T18:33:43.7881793Z Uploaded bytes 301989888
+2026-12-31T18:33:44.0258482Z Uploaded bytes 310378496
+2026-12-31T18:33:44.2598139Z Uploaded bytes 318767104
+2026-12-31T18:33:44.5256539Z Uploaded bytes 327155712
+2026-12-31T18:33:44.8458654Z Uploaded bytes 335544320
+2026-12-31T18:33:45.0998372Z Uploaded bytes 343932928
+2026-12-31T18:33:45.3484683Z Uploaded bytes 352321536
+2026-12-31T18:33:45.6425787Z Uploaded bytes 360710144
+2026-12-31T18:33:45.9622399Z Uploaded bytes 369098752
+2026-12-31T18:33:46.1521215Z Uploaded bytes 377487360
+2026-12-31T18:33:46.4340560Z Uploaded bytes 385875968
+2026-12-31T18:33:46.7494746Z Uploaded bytes 394264576
+2026-12-31T18:33:47.0534134Z Uploaded bytes 402653184
+2026-12-31T18:33:47.3218522Z Uploaded bytes 411041792
+2026-12-31T18:33:47.5578878Z Uploaded bytes 419430400
+2026-12-31T18:33:47.7845641Z Uploaded bytes 427819008
+2026-12-31T18:33:48.0450393Z Uploaded bytes 436207616
+2026-12-31T18:33:48.3686849Z Uploaded bytes 444596224
+2026-12-31T18:33:48.6654427Z Uploaded bytes 452984832
+2026-12-31T18:33:48.9515525Z Uploaded bytes 461373440
+2026-12-31T18:33:49.2559701Z Uploaded bytes 469762048
+2026-12-31T18:33:49.4503551Z Uploaded bytes 478150656
+2026-12-31T18:33:49.7669322Z Uploaded bytes 486539264
+2026-12-31T18:33:49.9775435Z Uploaded bytes 494927872
+2026-12-31T18:33:50.2693830Z Uploaded bytes 503316480
+2026-12-31T18:33:50.5528050Z Uploaded bytes 511705088
+2026-12-31T18:33:50.8074408Z Uploaded bytes 520093696
+2026-12-31T18:33:51.1076767Z Uploaded bytes 528482304
+2026-12-31T18:33:51.4058579Z Uploaded bytes 536870912
+2026-12-31T18:33:51.6600753Z Uploaded bytes 545259520
+2026-12-31T18:33:51.9416532Z Uploaded bytes 553648128
+2026-12-31T18:33:52.1754093Z Uploaded bytes 562036736
+2026-12-31T18:33:52.4634892Z Uploaded bytes 570425344
+2026-12-31T18:33:52.9615412Z Uploaded bytes 578813952
+2026-12-31T18:33:53.1560087Z Uploaded bytes 587202560
+2026-12-31T18:33:53.3021267Z Uploaded bytes 595591168
+2026-12-31T18:33:53.5817745Z Uploaded bytes 603979776
+2026-12-31T18:33:53.9152816Z Uploaded bytes 612368384
+2026-12-31T18:33:54.1850866Z Uploaded bytes 620756992
+2026-12-31T18:33:54.4137358Z Uploaded bytes 629145600
+2026-12-31T18:33:54.7267177Z Uploaded bytes 637534208
+2026-12-31T18:33:55.0334577Z Uploaded bytes 645922816
+2026-12-31T18:33:55.6146233Z Uploaded bytes 654311424
+2026-12-31T18:33:56.1848376Z Uploaded bytes 662700032
+2026-12-31T18:33:56.3392011Z Uploaded bytes 667868792
+2026-12-31T18:33:56.3957603Z Finished uploading artifact content to blob storage!
+2026-12-31T18:33:56.3961428Z SHA256 digest of uploaded artifact zip is d0732efa09a1bb132a4441f44250827b5a4c5393e1f3c2ca8236bf52a26df883
+2026-12-31T18:33:56.3964466Z Finalizing artifact upload
+2026-12-31T18:33:56.9868671Z Artifact testsetup.zip successfully finalized. Artifact ID 18352140633
+2026-12-31T18:33:56.9870117Z Artifact testsetup has been successfully uploaded! Final size is 667868792 bytes. Artifact ID is 18352140633
+2026-12-31T18:33:56.9885991Z Artifact download URL: https://github.com/Mohamed1000578/alfareed/actions/runs/53017031135/artifacts/18352140633
+2026-12-31T18:33:57.0351654Z ##[group]Run $h = @{ Authorization = "***"; Accept = "application/vnd.github+json" }
+2026-12-31T18:33:57.0352598Z [36;1m$h = @{ Authorization = "***"; Accept = "application/vnd.github+json" }[0m
+2026-12-31T18:33:57.0353070Z [36;1m$tag = 'v1.2.4-test1'[0m
+2026-12-31T18:33:57.0353553Z [36;1m$body = @{ tag_name = $tag; name = 'الفريد 1.2.4 تجريبية'; draft = $false; prerelease = $true;[0m
+2026-12-31T18:33:57.0354305Z [36;1m           body = 'نسخة تجريبية: أداة تحويل الكتب المصوّرة إلى نص، وحفظ مجلد الحفظ فور اختياره، وصيغة تقرير الجهاز الجديدة.' } | ConvertTo-Json[0m
+2026-12-31T18:33:57.0354835Z [36;1m$rel = $null[0m
+2026-12-31T18:33:57.0355122Z [36;1mtry {[0m
+2026-12-31T18:33:57.0355710Z [36;1m  $all = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases?per_page=100"[0m
+2026-12-31T18:33:57.0356446Z [36;1m  $mine = @($all | Where-Object { $_.tag_name -eq $tag })[0m
+2026-12-31T18:33:57.0357108Z [36;1m  if ($mine.Count -gt 0) { $rel = $mine | Sort-Object id -Descending | Select-Object -First 1 }[0m
+2026-12-31T18:33:57.0357613Z [36;1m} catch { $rel = $null }[0m
+2026-12-31T18:33:57.0357936Z [36;1mif (-not $rel) {[0m
+2026-12-31T18:33:57.0358681Z [36;1m  $rel = Invoke-RestMethod -Method Post -Headers $h -ContentType 'application/json' -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases" -Body $body[0m
+2026-12-31T18:33:57.0359393Z [36;1m}[0m
+2026-12-31T18:33:57.0359733Z [36;1m"release id: $($rel.id) prerelease: $($rel.prerelease)"[0m
+2026-12-31T18:33:57.0360198Z [36;1m$exe = Get-Item "$env:RUNNER_TEMP\alfareed-setup.exe"[0m
+2026-12-31T18:33:57.0360647Z [36;1m$zip = Get-Item "$env:RUNNER_TEMP\code.zip"[0m
+2026-12-31T18:33:57.0361149Z [36;1m$exeHash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()[0m
+2026-12-31T18:33:57.0361706Z [36;1m$zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()[0m
+2026-12-31T18:33:57.0362390Z [36;1mforeach ($pair in @(@{ n = 'alfareed-setup.exe'; f = $exe }, @{ n = 'alfareed-code-1.2.4.zip'; f = $zip })) {[0m
+2026-12-31T18:33:57.0363052Z [36;1m  $old = $rel.assets | Where-Object { $_.name -eq $pair.n } | Select-Object -First 1[0m
+2026-12-31T18:33:57.0363710Z [36;1m  if ($old) { Invoke-RestMethod -Method Delete -Headers $h -Uri $old.url }[0m
+2026-12-31T18:33:57.0364407Z [36;1m  $up = "https://uploads.github.com/repos/$env:GITHUB_REPOSITORY/releases/$($rel.id)/assets?name=$($pair.n)"[0m
+2026-12-31T18:33:57.0365749Z [36;1m  curl.exe -sS -X POST -H "Authorization: ***" -H "Content-Type: application/octet-stream" --data-binary "@$($pair.f.FullName)" $up | Out-Null[0m
+2026-12-31T18:33:57.0366613Z [36;1m  if ($LASTEXITCODE -ne 0) { throw "upload failed for $($pair.n)" }[0m
+2026-12-31T18:33:57.0367373Z [36;1m  "uploaded $($pair.n) $($pair.f.Length)"[0m
+2026-12-31T18:33:57.0445193Z [36;1m}[0m
+2026-12-31T18:33:57.0445579Z [36;1m"installer sha256: $exeHash"[0m
+2026-12-31T18:33:57.0446039Z [36;1m"code sha256: $zipHash"[0m
+2026-12-31T18:33:57.0446515Z [36;1m"installer bytes: $($exe.Length)"[0m
+2026-12-31T18:33:57.0447162Z [36;1m"code bytes: $($zip.Length)"[0m
+2026-12-31T18:33:57.0530893Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-31T18:33:57.0531324Z env:
+2026-12-31T18:33:57.0531581Z   ALFAREED_NO_BOT: 1
+2026-12-31T18:33:57.0531835Z   ALFAREED_TEST_DEVICE: 1
+2026-12-31T18:33:57.0534892Z   GH_TOKEN: ***
+2026-12-31T18:33:57.0535153Z ##[endgroup]
+2026-12-31T18:33:58.2923192Z release id: 504718757 prerelease: True
+2026-12-31T18:33:59.8780593Z 
+2026-12-31T18:34:41.1014806Z uploaded alfareed-setup.exe 665614413
+2026-12-31T18:34:41.7670258Z 
+2026-12-31T18:34:44.2180832Z uploaded alfareed-code-1.2.4.zip 4566650
+2026-12-31T18:34:44.2182686Z installer sha256: b304fe9ab4d9d4b30c2d3f2cbd20df04a1ac707a35a158487bf07fbb60acba5c
+2026-12-31T18:34:44.2184083Z code sha256: 385d83ba4fff2133be1a5f5a2b6e437dd44b7aa78192a6ded84e88e1562b9386
+2026-12-31T18:34:44.2192076Z installer bytes: 665614413
+2026-12-31T18:34:44.2192714Z code bytes: 4566650
+2026-12-31T18:34:44.2800789Z Post job cleanup.
+2026-12-31T18:34:44.5113018Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-12-31T18:34:44.5633394Z git version 2.56.1.windows.2
+2026-12-31T18:34:44.5714200Z Temporarily overriding HOME='D:\a\_temp\b2080d4f-a0dc-4795-a2e2-23d9eb9c3ab4' before making global git config changes
+2026-12-31T18:34:44.5715311Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-31T18:34:44.5727590Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\alfareed\alfareed
+2026-12-31T18:34:44.6370486Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-31T18:34:44.6933196Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-31T18:34:45.4112842Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-31T18:34:45.4453201Z http.https://github.com/.extraheader
+2026-12-31T18:34:45.4503336Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all http.https://github.com/.extraheader
+2026-12-31T18:34:45.4897396Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-31T18:34:46.1071806Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-31T18:34:46.1494781Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-31T18:34:46.7292482Z Cleaning up orphan processes
+2026-12-31T18:34:46.7671338Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/upload-artifact@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

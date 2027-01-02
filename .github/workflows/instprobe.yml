@@ -1,0 +1,93 @@
+name: instprobe
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-probe.txt'
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the shipped installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $h = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $arts = Invoke-RestMethod -Headers $h -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/artifacts?per_page=100"
+          $a = $arts.artifacts | Where-Object { $_.name -eq 'testsetup' } | Sort-Object created_at -Descending | Select-Object -First 1
+          "artifact: $($a.name) id=$($a.id) size=$($a.size_in_bytes)"
+          curl.exe -sSL -H "Authorization: Bearer $env:GH_TOKEN" -o "$env:RUNNER_TEMP\a.zip" $a.archive_download_url
+          Expand-Archive "$env:RUNNER_TEMP\a.zip" -DestinationPath "$env:RUNNER_TEMP\pkg" -Force
+          Get-ChildItem "$env:RUNNER_TEMP\pkg" | ForEach-Object { "file: $($_.Name) $($_.Length)" }
+
+      - name: Start it and capture what it shows
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem "$env:RUNNER_TEMP\pkg" -Filter *.exe | Select-Object -First 1).FullName
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+          function Shot($name) {
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+            $p = "$env:RUNNER_TEMP\$name.png"
+            $bmp.Save($p, [System.Drawing.Imaging.ImageFormat]::Png)
+            "shot: $name $($bmp.Width)x$($bmp.Height)"
+          }
+          function Dump($tag) {
+            $root = [System.Windows.Automation.AutomationElement]::RootElement
+            $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)
+            $wins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)
+            foreach ($w in $wins) {
+              $pid2 = $w.Current.ProcessId
+              if ($pid2 -ne $proc.Id) { continue }
+              "--- window: [$($w.Current.Name)] class=$($w.Current.ClassName) $tag"
+              $all = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+              foreach ($e in $all) {
+                $n = $e.Current.Name
+                $t = $e.Current.ControlType.ProgrammaticName
+                if ($n -or $t -match 'ProgressBar|Text') { "   $t | $n" }
+              }
+            }
+          }
+          $proc = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 3
+          Shot 'p1-welcome'
+          Dump 'welcome'
+          [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+          Start-Sleep -Seconds 2
+          Shot 'p2'
+          Dump 'after-enter-1'
+          [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+          Start-Sleep -Seconds 2
+          Shot 'p3-files'
+          Dump 'files-page-start'
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Milliseconds 700
+            $root = [System.Windows.Automation.AutomationElement]::RootElement
+            $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)
+            $wins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, $cond) | Where-Object { $_.Current.ProcessId -eq $proc.Id }
+            if (-not $wins) { "installer window gone at $([math]::Round($sw.Elapsed.TotalSeconds,1)) s"; break }
+            $pb = $wins[0].FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ProgressBar)))
+            $txt = $wins[0].FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, '1006')))
+            $pv = ''
+            if ($pb) { try { $pv = $pb.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current.Value } catch { $pv = 'n/a' } }
+            $tv = ''
+            if ($txt) { $tv = $txt.Current.Name }
+            "t=$([math]::Round($sw.Elapsed.TotalSeconds,1))s progress=$pv status=[$tv]"
+          }
+          Shot 'p4-mid'
+          Dump 'mid-install'
+          if (-not $proc.HasExited) { $proc.Kill() }
+          "killed"
+
+      - name: Upload evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe
+          path: ${{ runner.temp }}/*.png

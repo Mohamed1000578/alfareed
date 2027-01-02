@@ -1,0 +1,103 @@
+name: zstdopts
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-zstdopts.txt'
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      ALFAREED_NO_BOT: "1"
+      ALFAREED_TEST_DEVICE: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: deps
+        shell: pwsh
+        run: python -m pip install --quiet pycryptodome
+      - name: payload from the shipped build
+        shell: pwsh
+        run: |
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.2.3/alfareed-setup.exe"
+          curl.exe -sSL -o "$env:RUNNER_TEMP\setup.exe" $url
+          $total = (Get-Item "$env:RUNNER_TEMP\setup.exe").Length
+          $fs = [System.IO.File]::OpenRead("$env:RUNNER_TEMP\setup.exe")
+          $fs.Seek($total - 24, 'Begin') | Out-Null
+          $ft = New-Object byte[] 24
+          $fs.Read($ft, 0, 24) | Out-Null
+          $fs.Close()
+          $dl = [BitConverter]::ToUInt64($ft, 16)
+          "shipped setup=$total | data.dat=$dl | base overhead=$($total - $dl - 24)"
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\setup.exe" -ArgumentList "/S","/D=C:\zo-src" -PassThru
+          if (-not $p.WaitForExit(1800000)) { $p.Kill(); throw 'install timeout' }
+          Start-Sleep -Seconds 5
+          Get-Process python*,alfareed* -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          "payload files: $((Get-ChildItem 'C:\zo-src' -Recurse -File -Force | Measure-Object).Count)"
+          "payload bytes: $((Get-ChildItem 'C:\zo-src' -Recurse -File -Force | Measure-Object -Property Length -Sum).Sum)"
+      - name: zstd and the stub
+        shell: pwsh
+        run: |
+          curl.exe -sSL -o "$env:RUNNER_TEMP\zstd.zip" "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-v1.5.7-win64.zip"
+          Expand-Archive "$env:RUNNER_TEMP\zstd.zip" -DestinationPath "$env:RUNNER_TEMP\zstdx" -Force
+          $zx = (Get-ChildItem "$env:RUNNER_TEMP\zstdx" -Recurse -Filter zstd.exe | Select-Object -First 1).FullName
+          Copy-Item $zx "$env:RUNNER_TEMP\zstd.exe" -Force
+          curl.exe -sSL -o "$env:RUNNER_TEMP\zstd-src.tar.gz" "https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz"
+          & tar.exe -xzf "$env:RUNNER_TEMP\zstd-src.tar.gz" -C $env:RUNNER_TEMP
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+          Copy-Item inst\stub.c "$env:RUNNER_TEMP\inst-stub.c" -Force
+          cmd /c "`"$vcvars`" >nul && cd /d $env:RUNNER_TEMP && cl /nologo /O2 /W3 /I zstd-1.5.7\lib inst-stub.c zstd-1.5.7\lib\common\*.c zstd-1.5.7\lib\decompress\*.c /link bcrypt.lib /OUT:stub.exe"
+          if (-not (Test-Path "$env:RUNNER_TEMP\stub.exe")) { throw 'stub build failed' }
+          "stub bytes: $((Get-Item "$env:RUNNER_TEMP\stub.exe").Length)"
+      - name: payload.bin once
+        shell: pwsh
+        run: python inst\zopts.py payload 'C:\zo-src' "$env:RUNNER_TEMP\work"
+      - name: each level
+        shell: pwsh
+        run: |
+          $levels = @('-1','-3','-9','-19','-19 --long=27')
+          $i = 0
+          foreach ($lv in $levels) {
+            $i++
+            $dat = "$env:RUNNER_TEMP\data-$i.dat"
+            $swp = [Diagnostics.Stopwatch]::StartNew()
+            python inst\zopts.py pack "$env:RUNNER_TEMP\work\payload.bin" $dat "$env:RUNNER_TEMP\zstd.exe" "$lv"
+            $swp.Stop()
+            $datBytes = (Get-Item $dat).Length
+            $dir = "$env:RUNNER_TEMP\run-$i"
+            New-Item -ItemType Directory $dir -Force | Out-Null
+            $pkg = "$dir\setup.exe"
+            Copy-Item "$env:RUNNER_TEMP\stub.exe" $pkg -Force
+            $off = (Get-Item $pkg).Length
+            $o = [System.IO.File]::Open($pkg,'Append')
+            $i2 = [System.IO.File]::OpenRead($dat)
+            $i2.CopyTo($o); $i2.Close()
+            $ft = New-Object byte[] 24
+            [System.Text.Encoding]::ASCII.GetBytes('ALFPAY1').CopyTo($ft,0)
+            [BitConverter]::GetBytes([uint64]$off).CopyTo($ft,8)
+            [BitConverter]::GetBytes([uint64]$datBytes).CopyTo($ft,16)
+            $o.Write($ft,0,24); $o.Close()
+            $out = "C:\zo-out-$i"
+            Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory $out -Force | Out-Null
+            Push-Location $dir
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            & "$pkg" "$pkg" $out | Out-Null
+            $sw.Stop()
+            Pop-Location
+            $secs = [math]::Round($sw.Elapsed.TotalSeconds,2)
+            $logtxt = ''
+            if (Test-Path "$dir\stub.log") { $logtxt = ((Get-Content "$dir\stub.log") -join ' | ') }
+            $fc = (Get-ChildItem $out -Recurse -File -Force | Measure-Object).Count
+            "RESULT level=[$lv] dat=$datBytes installer=$($off + $datBytes + 24) extract_s=$secs files=$fc pack_s=$([math]::Round($swp.Elapsed.TotalSeconds,1)) log=[$logtxt]"
+            Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item $dat -Force
+            Remove-Item $pkg -Force
+          }

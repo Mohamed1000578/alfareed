@@ -157,7 +157,7 @@ jobs:
           $list.Add('  FileRead $9 $R1')
           $list.Add('  FileClose $9')
           $list.Add('  StrCmp $R1 "" alfd_tick')
-          ; مقارنة رقمية مش نصية: أي مسافة أو سطر زيادة في الملف ما تكسرش الفحص
+          # مقارنة رقمية مش نصية: أي مسافة أو سطر زيادة في الملف ما تكسرش الفحص
           $list.Add('  IntCmp $R1 -1 alfd_failed alfd_num alfd_num')
           $list.Add('  alfd_num:')
           $list.Add('  SendMessage $6 ${PBM_SETPOS} $R1 0')

@@ -31,7 +31,14 @@ static unsigned g_need, g_got;
 static char g_name[1024];
 static unsigned g_namelen;
 static unsigned long long g_total_files, g_total_bytes;
+static double g_write_s, g_unpack_s;
+static LARGE_INTEGER g_freq;
+static double now_s(void) {
+    LARGE_INTEGER t; QueryPerformanceCounter(&t);
+    return (double)t.QuadPart / (double)g_freq.QuadPart;
+}
 
+static FILE *g_prog;
 static FILE *g_log;
 static void logf_(const char *fmt, ...) {
     va_list ap;
@@ -44,7 +51,18 @@ static void logf_(const char *fmt, ...) {
     fflush(g_log);
 }
 
+static void progress(void) {
+    if (!g_prog) return;
+    unsigned pct = 0;
+    if (g_count) pct = (unsigned)((g_total_files * 100ULL) / g_count);
+    if (pct > 100) pct = 100;
+    _fseeki64(g_prog, 0, SEEK_SET);
+    fprintf(g_prog, "%u", pct);
+    fflush(g_prog);
+}
+
 static void die(const char *m) {
+    if (g_prog) { _fseeki64(g_prog, 0, SEEK_SET); fprintf(g_prog, "-1"); fflush(g_prog); }
     logf_("FATAL %s (winerr %lu)", m, GetLastError());
     fprintf(stderr, "stub: %s (err %lu)\n", m, GetLastError());
     ExitProcess(2);
@@ -101,8 +119,10 @@ static void feed(const unsigned char *p, size_t n) {
         if (g_state == 4) {
             size_t take = (size_t)(n < g_left ? n : g_left);
             if (take) {
+                double _t0 = now_s();
                 DWORD wrote = 0;
                 if (!WriteFile(g_out, p, (DWORD)take, &wrote, NULL) || wrote != (DWORD)take) die("write");
+                g_write_s += now_s() - _t0;
             }
             g_left -= take;
             p += take;
@@ -144,6 +164,7 @@ static void feed(const unsigned char *p, size_t n) {
             for (int i = 7; i >= 0; --i) g_left = (g_left << 8) | g_acc[i];
             open_file(g_name);
             g_total_files++;
+            if ((g_total_files & 31) == 0) progress();
             g_state = 4;
             if (g_left == 0) {
                 CloseHandle(g_out);
@@ -190,6 +211,12 @@ int wmain(int argc, wchar_t **argv) {
     }
     DWORD attrs = GetFileAttributesW(g_destw);
     logf_("dest attrs=0x%lx (0xFFFFFFFF = missing, 0x10 = dir)", attrs);
+    {
+        wchar_t pp[MAX_PATH * 2];
+        _snwprintf(pp, MAX_PATH * 2, L"%s\\alfprog.txt", g_destw);
+        pp[MAX_PATH * 2 - 1] = 0;
+        g_prog = _wfopen(pp, L"wb");
+    }
 
     FILE *f = _wfopen(argv[1], L"rb");
     if (!f) die("cannot open payload exe");
@@ -252,6 +279,7 @@ int wmain(int argc, wchar_t **argv) {
 
     LARGE_INTEGER fq, t0, t1;
     QueryPerformanceFrequency(&fq);
+    g_freq = fq;
     QueryPerformanceCounter(&t0);
     for (unsigned long long i = 0; i < nchunks; ++i) {
         if (i == 0 || i + 1 == nchunks) logf_("chunk %llu", i);
@@ -278,16 +306,22 @@ int wmain(int argc, wchar_t **argv) {
             outst.dst = outbuf;
             outst.size = 1 << 20;
             outst.pos = 0;
+            double _u0 = now_s();
             size_t r = ZSTD_decompressStream(z, &outst, &inst);
+            g_unpack_s += now_s() - _u0;
             if (ZSTD_isError(r)) die("zstd");
             if (outst.pos) feed(outbuf, outst.pos);
             if (inst.pos == 0 && outst.pos == 0) break;
         }
     }
+    g_total_files = g_count;
+    progress();
+    if (g_prog) { fclose(g_prog); g_prog = NULL; }
     QueryPerformanceCounter(&t1);
     double secs = (double)(t1.QuadPart - t0.QuadPart) / (double)fq.QuadPart;
     fclose(f);
-    logf_("done files=%llu bytes=%llu extract_s=%.2f", g_total_files, g_total_bytes, secs);
+    logf_("done files=%llu bytes=%llu extract_s=%.2f unpack_s=%.2f write_s=%.2f",
+          g_total_files, g_total_bytes, secs, g_unpack_s, g_write_s);
     printf("extract %.2f s\n", secs);
     printf("extracted %llu files, %llu bytes\n", g_total_files, g_total_bytes);
     return 0;

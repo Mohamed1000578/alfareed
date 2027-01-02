@@ -35,8 +35,8 @@ jobs:
           $out.Add('Section')
           $out.Add('SetOutPath "$INSTDIR"')
           foreach ($l in $lines) {
-            $x = $l.Replace('$env:RUNNER_TEMP', $env:RUNNER_TEMP)
-            $out.Add($x)
+            if ($l -like 'File *') { $out.Add('File "' + $env:RUNNER_TEMP + '\stub.exe"') }
+            else { $out.Add($l) }
           }
           $out.Add('SectionEnd')
           [System.IO.File]::WriteAllLines("$env:RUNNER_TEMP\check.nsi", $out, (New-Object System.Text.UTF8Encoding($true)))

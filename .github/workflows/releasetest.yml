@@ -159,7 +159,7 @@ jobs:
           $list.Add('  StrCmp $R1 "100" alfd_extract_ok')
           $list.Add('  StrCmp $R1 "" alfd_tick')
           $list.Add('  SendMessage $6 ${PBM_SETPOS} $R1 0')
-          ; الرقم عربي: من الرقم اللي كتبه الستاب، مش نص جاهز
+          # الرقم عربي: من الرقم اللي كتبه الستاب، مش نص جاهز
           $list.Add('  StrCmp $R1 "100" alfd_hundred')
           $list.Add('  IntCmp $R1 10 alfd_ones alfd_ones alfd_tens')
           $list.Add('  alfd_tens:')

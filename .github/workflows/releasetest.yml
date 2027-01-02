@@ -160,7 +160,7 @@ jobs:
           $list.Add('  StrCmp $R1 "-1" alfd_failed')
           $list.Add('  StrCmp $R1 "100" alfd_extract_ok')
           $list.Add('  StrCmp $R1 "" alfd_tick')
-          $list.Add('  SendMessage $6 ${PBM_SETPOS} $R1')
+          $list.Add('  SendMessage $6 ${PBM_SETPOS} $R1 0')
           $list.Add('  StrCmp $R3 "" +2')
           $list.Add('  SendMessage $8 ${WM_SETTEXT} 0 "STR:جارٍ تثبيت ${APPNAME} ${APPVERAR}: $R3"')
           $list.Add('  alfd_tick:')

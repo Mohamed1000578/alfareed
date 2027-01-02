@@ -65,9 +65,11 @@ jobs:
           Start-Sleep -Seconds 2
           Shot 'p3-files'
           Dump 'files-page-start'
+          [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+          Start-Sleep -Milliseconds 500
           $sw = [System.Diagnostics.Stopwatch]::StartNew()
-          for ($i = 0; $i -lt 40; $i++) {
-            Start-Sleep -Milliseconds 700
+          for ($i = 0; $i -lt 120; $i++) {
+            Start-Sleep -Milliseconds 300
             $root = [System.Windows.Automation.AutomationElement]::RootElement
             $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)
             $wins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, $cond) | Where-Object { $_.Current.ProcessId -eq $proc.Id }

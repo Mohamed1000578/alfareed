@@ -85,7 +85,7 @@ jobs:
           foreach ($step in 1..2) {
             $w = (Win)[0]
             $b = Button $w @('التالي')
-            if (-not $b) { "step $step: no next button"; break }
+            if (-not $b) { "step ${step}: no next button"; break }
             Click $b
             Start-Sleep -Seconds 2
             Shot "p$($step + 1)"

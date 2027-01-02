@@ -145,6 +145,7 @@ jobs:
           # شريط التقدم: نضبط مداه ٠-١٠٠ مرة واحدة، وبعدها نحرّكه مع كل خطوة
           $list.Add('GetDlgItem $6 $7 1004')
           $list.Add('SendMessage $6 ${PBM_SETRANGE32} 0 100')
+          $list.Add('SendMessage $6 ${PBM_SETPOS} 0 0')
           $list.Add('Exec `"$INSTDIR\stub.exe" "$EXEPATH" "$INSTDIR"`')
           $list.Add('StrCpy $R2 0')
           $list.Add('alfd_wait:')

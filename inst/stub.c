@@ -38,7 +38,8 @@ static double now_s(void) {
     return (double)t.QuadPart / (double)g_freq.QuadPart;
 }
 
-static FILE *g_prog;
+static wchar_t g_prog_path[MAX_PATH * 2];
+static int g_prog_ok;
 static FILE *g_log;
 static void logf_(const char *fmt, ...) {
     va_list ap;
@@ -51,18 +52,29 @@ static void logf_(const char *fmt, ...) {
     fflush(g_log);
 }
 
+/* الملف بيتفتح ويتقفل مع كل كتابة: المثبت لازم يقدر يقراه في أي لحظة */
+static void write_prog(const char *txt) {
+    FILE *f;
+    if (!g_prog_ok) return;
+    f = _wfopen(g_prog_path, L"wb");
+    if (!f) return;
+    fputs(txt, f);
+    fputc('\n', f);
+    fclose(f);
+}
+
 static void progress(void) {
-    if (!g_prog) return;
+    char buf[16];
     unsigned pct = 0;
+    if (!g_prog_ok) return;
     if (g_count) pct = (unsigned)((g_total_files * 100ULL) / g_count);
     if (pct > 100) pct = 100;
-    _fseeki64(g_prog, 0, SEEK_SET);
-    fprintf(g_prog, "%u\n", pct);
-    fflush(g_prog);
+    _snprintf(buf, sizeof buf, "%u", pct);
+    write_prog(buf);
 }
 
 static void die(const char *m) {
-    if (g_prog) { _fseeki64(g_prog, 0, SEEK_SET); fprintf(g_prog, "-1\n"); fflush(g_prog); }
+    write_prog("-1");
     logf_("FATAL %s (winerr %lu)", m, GetLastError());
     fprintf(stderr, "stub: %s (err %lu)\n", m, GetLastError());
     ExitProcess(2);
@@ -216,7 +228,9 @@ int wmain(int argc, wchar_t **argv) {
         wchar_t pp[MAX_PATH * 2];
         _snwprintf(pp, MAX_PATH * 2, L"%s\\alfprog.txt", g_destw);
         pp[MAX_PATH * 2 - 1] = 0;
-        g_prog = _wfopen(pp, L"wb");
+        wcscpy(g_prog_path, pp);
+        g_prog_ok = 1;
+        progress();
     }
 
     FILE *f = _wfopen(argv[1], L"rb");
@@ -317,7 +331,6 @@ int wmain(int argc, wchar_t **argv) {
     }
     g_total_files = g_count;
     progress();
-    if (g_prog) { fclose(g_prog); g_prog = NULL; }
     QueryPerformanceCounter(&t1);
     double secs = (double)(t1.QuadPart - t0.QuadPart) / (double)fq.QuadPart;
     fclose(f);

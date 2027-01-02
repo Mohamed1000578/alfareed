@@ -126,6 +126,13 @@ jobs:
             if ($tx) { $tv = $tx.Current.Name }
             "t=$([math]::Round($sw.Elapsed.TotalSeconds,1))s progress=$pv status=[$tv]"
             $seen += "$pv"
+            if ($i % 10 -eq 0) {
+              $ap = Join-Path "$env:LOCALAPPDATA\Programs\الفريد" 'alfprog.txt'
+              $apc = 'missing'
+              if (Test-Path $ap) { try { $apc = ((Get-Content $ap -Raw) -replace "`r?`n", ' ') } catch { $apc = 'LOCKED' } }
+              $sp = @(Get-Process stub -ErrorAction SilentlyContinue).Count
+              "diag t=$([math]::Round($sw.Elapsed.TotalSeconds,1)) alfprog=[$apc] stubproc=$sp"
+            }
             if ($tv -like '*تم تثبيت*') { "finish page at $([math]::Round($sw.Elapsed.TotalSeconds,1)) s"; break }
             $samples++
           }

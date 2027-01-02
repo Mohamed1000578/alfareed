@@ -46,7 +46,12 @@ jobs:
           $CT = [System.Windows.Automation.ControlType]
           function Win {
             $c = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::Window)
-            @($AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $c) | Where-Object { $_.Current.ProcessId -eq $proc.Id })
+            ,@($AE::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $c) | Where-Object { $_.Current.ProcessId -eq $proc.Id })
+          }
+          function W0 {
+            $a = @(Win)
+            if ($a.Count -eq 0) { return $null }
+            return $a[0]
           }
           function Shot($name) {
             $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -57,7 +62,7 @@ jobs:
             "shot: $name $($bmp.Width)x$($bmp.Height)"
           }
           function Dump($tag) {
-            $w = (Win)[0]
+            $w = W0
             if (-not $w) { "--- no window $tag"; return }
             "--- window: [$($w.Current.Name)] $tag"
             $all = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
@@ -102,7 +107,7 @@ jobs:
             $sw = [Diagnostics.Stopwatch]::StartNew()
             [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
             Start-Sleep -Milliseconds 900
-            $w = (Win)[0]
+            $w = W0
             if (-not $w) { "window gone after press $k"; break }
             Shot "p-press-$k"
             Dump "after-press-$k"
@@ -117,7 +122,7 @@ jobs:
           $seen = @()
           for ($i = 0; $i -lt 200; $i++) {
             Start-Sleep -Milliseconds 300
-            $w = (Win)[0]
+            $w = W0
             if (-not $w) { "installer window gone at $([math]::Round($sw.Elapsed.TotalSeconds,1)) s"; break }
             $pb = BarPos $w
             $tx = Find $w '1006'

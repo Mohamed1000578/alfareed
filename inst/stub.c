@@ -54,21 +54,10 @@ static void logf_(const char *fmt, ...) {
 static void progress(void) {
     if (!g_prog) return;
     unsigned pct = 0;
-    char num[8], ar[16];
-    int nn, n = 0;
     if (g_count) pct = (unsigned)((g_total_files * 100ULL) / g_count);
     if (pct > 100) pct = 100;
-    /* السطر الأول رقم للفحص، والتاني نص عربي جاهز للعرض: ٤٥٪ */
-    nn = _snprintf(num, sizeof num, "%u", pct);
-    for (int i = 0; i < nn; ++i) {
-        ar[n++] = (char)0xD9;
-        ar[n++] = (char)(0xA0 + (num[i] - '0'));
-    }
-    ar[n++] = (char)0xD9;
-    ar[n++] = (char)0xAA;
-    ar[n] = 0;
     _fseeki64(g_prog, 0, SEEK_SET);
-    fprintf(g_prog, "%u\n%s\n", pct, ar);
+    fprintf(g_prog, "%u\n", pct);
     fflush(g_prog);
 }
 

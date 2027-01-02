@@ -72,9 +72,22 @@ jobs:
             if (-not $w) { return $null }
             return $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $id)))
           }
-          function Bar($w) {
-            if (-not $w) { return $null }
-            return $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::ProgressBar)))
+          # شريط التقدم في NSIS مش ظاهر في شجرة الوصول، فبنقراه من الويندوز نفسه
+          Add-Type -Namespace W -Name U -MemberDefinition @'
+          [DllImport("user32.dll")] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+          [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr dlg, int id);
+          [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+          '@
+          function BarPos($w) {
+            if (-not $w) { return 'n/a' }
+            $h = [IntPtr]$w.Current.NativeWindowHandle
+            if ($h -eq [IntPtr]::Zero) { return 'n/a' }
+            $inner = [W.U]::FindWindowEx($h, [IntPtr]::Zero, '#32770', $null)
+            if ($inner -eq [IntPtr]::Zero) { return 'n/a' }
+            $bar = [W.U]::GetDlgItem($inner, 1004)
+            if ($bar -eq [IntPtr]::Zero) { return 'n/a' }
+            $pos = [W.U]::SendMessage($bar, 0x0408, [IntPtr]::Zero, [IntPtr]::Zero)
+            return [int]$pos
           }
 
           $proc = Start-Process -FilePath $exe -PassThru
@@ -93,8 +106,10 @@ jobs:
             if (-not $w) { "window gone after press $k"; break }
             Shot "p-press-$k"
             Dump "after-press-$k"
-            $pb = Bar $w
-            if ($pb) { "install page at press $k"; $started = $true; break }
+            $tx0 = Find $w '1006'
+            $t0 = ''
+            if ($tx0) { $t0 = $tx0.Current.Name }
+            if ($t0 -like '*جارٍ تثبيت*') { "install page at press $k | bar=$(BarPos $w)"; $started = $true; break }
           }
           if (-not $started) { "the install page never appeared" }
 
@@ -104,11 +119,9 @@ jobs:
             Start-Sleep -Milliseconds 300
             $w = (Win)[0]
             if (-not $w) { "installer window gone at $([math]::Round($sw.Elapsed.TotalSeconds,1)) s"; break }
-            $fin = Find $w '1'
-            $pb = Bar $w
+            $pb = BarPos $w
             $tx = Find $w '1006'
-            $pv = ''
-            if ($pb) { try { $pv = $pb.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current.Value } catch { $pv = 'n/a' } }
+            $pv = "$pb"
             $tv = ''
             if ($tx) { $tv = $tx.Current.Name }
             "t=$([math]::Round($sw.Elapsed.TotalSeconds,1))s progress=$pv status=[$tv]"

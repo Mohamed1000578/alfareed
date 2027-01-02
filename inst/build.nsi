@@ -48,6 +48,7 @@ ${Using:StrFunc} StrTrimNewLines
 ShowInstDetails nevershow
 ShowUninstDetails show
 !define MUI_BUTTONTEXT_INSTALL "تثبيت"
+!define ARDIGITS "٠١٢٣٤٥٦٧٨٩"
 !define MUI_ABORTWARNING_TEXT "هل تريد إغلاق المثبت؟"
 !define MUI_WELCOMEPAGE_TITLE "تثبيت ${APPNAME}"
 !define MUI_WELCOMEPAGE_TEXT "هذه النافذة ستثبت ${APPNAME} ${APPVERAR} على هذا الجهاز."

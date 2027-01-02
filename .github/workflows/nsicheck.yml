@@ -30,6 +30,7 @@ jobs:
           $out.Add('!include "WinMessages.nsh"')
           $out.Add('!define APPNAME "الفريد"')
           $out.Add('!define APPVERAR "١٫٢٫٥"')
+          $out.Add('!define ARDIGITS "٠١٢٣٤٥٦٧٨٩"')
           $out.Add('Name "t"')
           $out.Add('OutFile "t.exe"')
           $out.Add('Section')

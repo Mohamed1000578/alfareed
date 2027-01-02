@@ -120,7 +120,8 @@ static void open_file(const char *rel) {
         WideCharToMultiByte(CP_UTF8, 0, wpath, -1, u8, sizeof(u8), NULL, NULL);
         logf_("CreateFileW failed winerr=%lu path=[%s]", GetLastError(), u8);
         fprintf(stderr, "stub: cannot create %s (winerr %lu)\n", u8, GetLastError());
-        ExitProcess(3);
+        /* أي فشل لازم يسيب -1 في ملف التقدم، وإلا المثبت يفضل مستني */
+        die("create file");
     }
     if (g_total_files < 3) logf_("entry %llu name=[%s] size=%llu", g_total_files, rel, g_left);
 }

@@ -380,8 +380,8 @@ FunctionEnd
 
 ; صفحة خيارات الاختصارات: تشيك بوكس لاختصار سطح المكتب، مفعّل افتراضيًا
 Function ShortcutPageCreate
-  ; الصفحة المخصصة بتاخد نص الزرار اللي قبلها، فبنكتب «التالي» صريح
-  Call BtnNext
+  ; آخر زرار قبل الفك بيكتب «تثبيت»، والضغط عليه بيدخل على الفك مباشرة
+  Call BtnInstall
   !insertmacro MUI_HEADER_TEXT "اختصارات البرنامج" ""
   nsDialogs::Create 1018
   Pop $0
@@ -419,11 +419,16 @@ FunctionEnd
 Function BtnNext
   GetDlgItem $0 $HWNDPARENT 1
   SendMessage $0 ${WM_SETTEXT} 0 "STR:التالي"
+  ; «< السابق» في ملف اللغة بيتقري «أقل من السابق»، فبنكتب «السابق» صريح
+  GetDlgItem $0 $HWNDPARENT 3
+  SendMessage $0 ${WM_SETTEXT} 0 "STR:السابق"
 FunctionEnd
 
 Function BtnInstall
   GetDlgItem $0 $HWNDPARENT 1
   SendMessage $0 ${WM_SETTEXT} 0 "STR:تثبيت"
+  GetDlgItem $0 $HWNDPARENT 3
+  SendMessage $0 ${WM_SETTEXT} 0 "STR:السابق"
 FunctionEnd
 
 Function BtnFinish
@@ -450,8 +455,8 @@ FunctionEnd
 Function WriteAllFiles
   SetOutPath "$INSTDIR"
   SetOverwrite try
-  ; ملف ملف، مش أمر واحد: شريط التقدم بيتحرك مع كل ملف بيتكتب فعلًا.
-  ; أمر File /r الواحد كان بيخلي الشريط واقف من أوله لآخره.
+  ; الفك مرة واحدة بس: قائمة الفك بتشغّل الستاب وتشيله بعد النجاح،
+  ; فلو اتنادت تاني مفيش حاجة تتعمل. إعادة الفك بتحصل بالستاب نفسه لو فشل.
   !include "__LIST__"
 FunctionEnd
 
@@ -483,8 +488,13 @@ Section "${SECTIONNAME}" SecMain
   ; كتابة مباشرة على المسار النهائي. أي ملف يفشل، بنعيد كتابة المجموعة فورًا
   ; من غير أي انتظار ولا Sleep، لحد ٥ محاولات متتالية.
   StrCpy $5 0
+  StrCpy $R4 0
   inst_write:
+    ; الفك بيحصل مرة واحدة؛ المحاولات التانية بتعيد الفحص بس
+    StrCmp $R4 1 inst_written
     Call WriteAllFiles
+    StrCpy $R4 1
+  inst_written:
     Call VerifyQuick
     StrCmp $R0 0 inst_ok
     IntOp $5 $5 + 1

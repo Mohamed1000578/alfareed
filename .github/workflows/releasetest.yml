@@ -162,7 +162,7 @@ jobs:
           $list.Add('  SendMessage $8 ${WM_SETTEXT} 0 "STR:جارٍ تثبيت ${APPNAME} ${APPVERAR}: $R3"')
           $list.Add('  alfd_tick:')
           $list.Add('  IntOp $R2 $R2 + 1')
-          $list.Add('  IntCmp $R2 3600 alfd_failed alfd_wait alfd_wait')
+          $list.Add('  IntCmp $R2 1500 alfd_failed alfd_wait alfd_wait')
           $list.Add('alfd_failed:')
           $list.Add('Delete "$INSTDIR\alfprog.txt"')
           $list.Add('Delete "$INSTDIR\stub.exe"')

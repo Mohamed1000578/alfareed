@@ -1,15 +1,22 @@
 {
-  "version": "1.2.5",
-  "size": 537314716,
-  "sha256": "2481afa8a88cafa442944485c4ab18fd259386e843a43f9c29762bf87e51ced9",
-  "url": "https://github.com/Mohamed1000578/alfareed/releases/download/v1.2.5/alfareed-setup.exe",
+  "version": "1.2.3",
+  "size": 509104577,
+  "sha256": "cb1fae2469af009438df81cbb35db00224157001294c33fb98e97addf2fe6ace",
+  "url": "https://github.com/Mohamed1000578/alfareed/releases/download/v1.2.3/alfareed-setup.exe",
   "installer": {
-    "version": "1.2.5"
+    "version": "1.2.3"
   },
   "nvda": {
     "name": "nvdaControllerClient64.dll",
     "sha256": "f0d7dabba98ef21a8687cb2aebcfb83d37423348e3f163a6bf1abb52b8ca05b3",
     "size": 265632,
     "note": "مشحونة داخل المثبت في مجلد python، ولا تُنزَّل من الإنترنت"
+  },
+  "code": {
+    "version": "1.2.3",
+    "min": "1.0",
+    "url": "https://github.com/Mohamed1000578/alfareed/releases/download/v1.2.3/alfareed-code-1.2.3.zip",
+    "size": 4546456,
+    "sha256": "db9d3d6a42e5f1bc13c1fc78235a888d9a711741b4fab0a8bc8bdebdd2720f56"
   }
 }

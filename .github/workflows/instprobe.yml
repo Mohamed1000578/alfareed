@@ -69,10 +69,16 @@ jobs:
             }
           }
           function Button($w, $names) {
+            # أزرار NSIS بتظهر Pane مش Button، فبندور بالاسم ونتأكد إنه يقبل الضغط
             if (-not $w) { return $null }
-            $c = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::Button)
-            foreach ($b in $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, $c)) {
-              if ($names -contains $b.Current.Name) { return $b }
+            $all = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+            foreach ($e in $all) {
+              if ($names -contains $e.Current.Name) {
+                try {
+                  $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern) | Out-Null
+                  return $e
+                } catch { }
+              }
             }
             return $null
           }
@@ -92,11 +98,11 @@ jobs:
             Dump "after-next-$step"
           }
           $w = (Win)[0]
-          $b = Button $w @('التالي','تثبيت')
-          if (-not $b) { "no install button"; throw 'cannot start the install' }
-          "pressing [$($b.Current.Name)]"
+          $b = Button $w @('التالي', 'تثبيت')
+          if (-not $b) { "no install button, pressing ENTER"; [System.Windows.Forms.SendKeys]::SendWait("{ENTER}"); $b = $null }
+          else { "pressing [$($b.Current.Name)]" }
           $sw = [Diagnostics.Stopwatch]::StartNew()
-          Click $b
+          if ($b) { Click $b }
           $samples = 0
           for ($i = 0; $i -lt 160; $i++) {
             Start-Sleep -Milliseconds 300

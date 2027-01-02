@@ -59,72 +59,67 @@ jobs:
           function Dump($tag) {
             $w = (Win)[0]
             if (-not $w) { "--- no window $tag"; return }
-            "--- window: [$($w.Current.Name)] class=$($w.Current.ClassName) $tag"
+            "--- window: [$($w.Current.Name)] $tag"
             $all = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
             foreach ($e in $all) {
               $n = $e.Current.Name
               $t = $e.Current.ControlType.ProgrammaticName
               $id = $e.Current.AutomationId
-              if ($n -or $t -match 'ProgressBar|Text') { "   $t #$id | $n" }
+              if ($n) { "   $t #$id | $n" }
             }
           }
-          function Button($w, $names) {
-            # أزرار NSIS بتظهر Pane مش Button، فبندور بالاسم ونتأكد إنه يقبل الضغط
+          function Find($w, $id) {
             if (-not $w) { return $null }
-            $all = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-            foreach ($e in $all) {
-              if ($names -contains $e.Current.Name) {
-                try {
-                  $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern) | Out-Null
-                  return $e
-                } catch { }
-              }
-            }
-            return $null
+            return $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $id)))
           }
-          function Click($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+          function Bar($w) {
+            if (-not $w) { return $null }
+            return $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::ProgressBar)))
+          }
 
           $proc = Start-Process -FilePath $exe -PassThru
           Start-Sleep -Seconds 3
           Shot 'p1-welcome'
           Dump 'welcome'
-          foreach ($step in 1..2) {
+
+          # ندوس «التالي» خطوة خطوة لحد ما صفحة التثبيت تظهر (شريط التقدم موجود)
+          $sw = $null
+          $started = $false
+          for ($k = 1; $k -le 6; $k++) {
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+            Start-Sleep -Milliseconds 900
             $w = (Win)[0]
-            $b = Button $w @('التالي')
-            if (-not $b) { "step ${step}: no next button"; break }
-            Click $b
-            Start-Sleep -Seconds 2
-            Shot "p$($step + 1)"
-            Dump "after-next-$step"
+            if (-not $w) { "window gone after press $k"; break }
+            Shot "p-press-$k"
+            Dump "after-press-$k"
+            $pb = Bar $w
+            if ($pb) { "install page at press $k"; $started = $true; break }
           }
-          $w = (Win)[0]
-          $b = Button $w @('التالي', 'تثبيت')
-          if (-not $b) { "no install button, pressing ENTER"; [System.Windows.Forms.SendKeys]::SendWait("{ENTER}"); $b = $null }
-          else { "pressing [$($b.Current.Name)]" }
-          $sw = [Diagnostics.Stopwatch]::StartNew()
-          if ($b) { Click $b }
+          if (-not $started) { "the install page never appeared" }
+
           $samples = 0
-          for ($i = 0; $i -lt 160; $i++) {
+          $seen = @()
+          for ($i = 0; $i -lt 200; $i++) {
             Start-Sleep -Milliseconds 300
             $w = (Win)[0]
             if (-not $w) { "installer window gone at $([math]::Round($sw.Elapsed.TotalSeconds,1)) s"; break }
-            if (Button $w @('إنهاء')) { "finish page at $([math]::Round($sw.Elapsed.TotalSeconds,1)) s"; break }
-            $pb = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::ProgressBar)))
-            $tx = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, '1006')))
+            $fin = Find $w '1'
+            $pb = Bar $w
+            $tx = Find $w '1006'
             $pv = ''
             if ($pb) { try { $pv = $pb.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current.Value } catch { $pv = 'n/a' } }
             $tv = ''
             if ($tx) { $tv = $tx.Current.Name }
             "t=$([math]::Round($sw.Elapsed.TotalSeconds,1))s progress=$pv status=[$tv]"
+            $seen += "$pv"
+            if ($tv -like '*تم تثبيت*') { "finish page at $([math]::Round($sw.Elapsed.TotalSeconds,1)) s"; break }
             $samples++
           }
-          "samples taken: $samples"
+          "samples taken: $samples | distinct progress values: $(($seen | Select-Object -Unique) -join ',')"
           Shot 'p5-finish'
           Dump 'finish'
-          $w = (Win)[0]
-          $b = Button $w @('إنهاء')
-          if ($b) { Click $b; "clicked finish" }
-          Start-Sleep -Seconds 3
+          Start-Sleep -Seconds 2
           foreach ($d in @("$env:LOCALAPPDATA\Programs\الفريد", "C:\Program Files\الفريد")) {
             if (Test-Path $d) {
               "install dir: $d | files: $((Get-ChildItem $d -Recurse -File -Force | Measure-Object).Count)"

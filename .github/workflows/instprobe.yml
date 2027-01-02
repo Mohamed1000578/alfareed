@@ -129,7 +129,12 @@ jobs:
             if ($i % 10 -eq 0) {
               $ap = Join-Path "$env:LOCALAPPDATA\Programs\الفريد" 'alfprog.txt'
               $apc = 'missing'
-              if (Test-Path $ap) { try { $apc = ((Get-Content $ap -Raw) -replace "`r?`n", ' ') } catch { $apc = 'LOCKED' } }
+              if (Test-Path $ap) {
+                try {
+                  $apc = ((Get-Content $ap -Raw) -replace "`r?`n", ' ')
+                  $apc = $apc + ' hex=' + ((([System.IO.File]::ReadAllBytes($ap)) | ForEach-Object { $_.ToString('X2') }) -join ' ')
+                } catch { $apc = 'LOCKED' }
+              }
               $sp = @(Get-Process stub -ErrorAction SilentlyContinue).Count
               "diag t=$([math]::Round($sw.Elapsed.TotalSeconds,1)) alfprog=[$apc] stubproc=$sp"
             }

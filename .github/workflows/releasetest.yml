@@ -156,12 +156,13 @@ jobs:
           $list.Add('  IfErrors alfd_tick')
           $list.Add('  FileRead $9 $R1')
           $list.Add('  FileClose $9')
-          $list.Add('  StrCmp $R1 "-1" alfd_failed')
-          $list.Add('  StrCmp $R1 "100" alfd_extract_ok')
           $list.Add('  StrCmp $R1 "" alfd_tick')
+          ; مقارنة رقمية مش نصية: أي مسافة أو سطر زيادة في الملف ما تكسرش الفحص
+          $list.Add('  IntCmp $R1 -1 alfd_failed alfd_num alfd_num')
+          $list.Add('  alfd_num:')
           $list.Add('  SendMessage $6 ${PBM_SETPOS} $R1 0')
-          # الرقم عربي: من الرقم اللي كتبه الستاب، مش نص جاهز
-          $list.Add('  StrCmp $R1 "100" alfd_hundred')
+          $list.Add('  IntCmp $R1 100 alfd_extract_ok alfd_small alfd_hundred')
+          $list.Add('  alfd_small:')
           $list.Add('  IntCmp $R1 10 alfd_ones alfd_ones alfd_tens')
           $list.Add('  alfd_tens:')
           $list.Add('    IntOp $R5 $R1 / 10')

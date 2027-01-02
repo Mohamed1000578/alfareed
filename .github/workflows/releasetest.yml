@@ -136,7 +136,7 @@ jobs:
           $list.Add('SetCompress off')
           $list.Add('File "' + $env:RUNNER_TEMP + '\stub.exe"')
           $list.Add('SetCompress auto')
-          ; سطر الحالة مخفي في القالب: نظهره هنا ونكتب فيه النسبة مع كل خطوة
+          # سطر الحالة مخفي في القالب: نظهره هنا ونكتب فيه النسبة مع كل خطوة
           $list.Add('FindWindow $7 "#32770" "" $HWNDPARENT')
           $list.Add('GetDlgItem $8 $7 1006')
           $list.Add('ShowWindow $8 1')

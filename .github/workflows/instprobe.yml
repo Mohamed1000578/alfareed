@@ -143,7 +143,8 @@ jobs:
               $sp = @(Get-Process stub -ErrorAction SilentlyContinue).Count
               "diag t=$([math]::Round($sw.Elapsed.TotalSeconds,1)) alfprog=[$apc] stubproc=$sp"
             }
-            if ($tv -like '*تم تثبيت*') { "finish page at $([math]::Round($sw.Elapsed.TotalSeconds,1)) s"; break }
+            $finBtn = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, 'إنهاء')))
+            if ($finBtn) { "finish page at $([math]::Round($sw.Elapsed.TotalSeconds,1)) s"; break }
             $samples++
           }
           "samples taken: $samples | distinct progress values: $(($seen | Select-Object -Unique) -join ',')"

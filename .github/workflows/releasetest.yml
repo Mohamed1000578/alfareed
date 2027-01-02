@@ -192,6 +192,8 @@ jobs:
           $list.Add('alfd_extract_ok:')
           $list.Add('Delete "$INSTDIR\alfprog.txt"')
           $list.Add('Delete "$INSTDIR\stub.exe"')
+          # NSIS بيكتب سطر إنجليزي (Size: ... Files: ...) بعد القسم، فبنخفي السطر قبلها
+          $list.Add('ShowWindow $8 0')
           [System.IO.File]::WriteAllLines("$env:RUNNER_TEMP\files.nsi", $list, (New-Object System.Text.UTF8Encoding($true)))
           Get-Content "$env:RUNNER_TEMP\files.nsi" | ForEach-Object { "nsi> $_" }
           "file instructions: 2 | data.dat packed as one file"

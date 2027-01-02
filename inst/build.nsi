@@ -435,6 +435,8 @@ FunctionEnd
 Function BtnFinish
   GetDlgItem $0 $HWNDPARENT 1
   SendMessage $0 ${WM_SETTEXT} 0 "STR:إنهاء"
+  GetDlgItem $0 $HWNDPARENT 3
+  SendMessage $0 ${WM_SETTEXT} 0 "STR:السابق"
 FunctionEnd
 
 Function .onInit

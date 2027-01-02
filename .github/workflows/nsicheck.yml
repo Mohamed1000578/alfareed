@@ -1,0 +1,46 @@
+name: nsicheck
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'inst/trigger-nsicheck.txt'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: NSIS
+        shell: pwsh
+        run: choco install nsis -y --no-progress | Select-Object -Last 1
+      - name: Compile the generated script only
+        shell: pwsh
+        run: |
+          # نجيب نفس أسطر القائمة من ملف الوركفلو نفسه، فمافيش نسخة تانية تفرق عنه
+          $wf = Get-Content '.github\workflows\releasetest.yml' -Raw -Encoding UTF8
+          $rx = '(?m)^\s*\$list\.Add\(''(.*)''\)\s*$'
+          $lines = [regex]::Matches($wf, $rx) | ForEach-Object { $_.Groups[1].Value }
+          "list lines found: $($lines.Count)"
+          if ($lines.Count -lt 10) { throw 'could not read the list from the workflow' }
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\work" -Force | Out-Null
+          Copy-Item "$env:WINDIR\System32\cmd.exe" "$env:RUNNER_TEMP\stub.exe" -Force
+          $out = New-Object System.Collections.Generic.List[string]
+          $out.Add('!include "WinMessages.nsh"')
+          $out.Add('!define APPNAME "الفريد"')
+          $out.Add('!define APPVERAR "١٫٢٫٥"')
+          $out.Add('Name "t"')
+          $out.Add('OutFile "t.exe"')
+          $out.Add('Section')
+          $out.Add('SetOutPath "$INSTDIR"')
+          foreach ($l in $lines) {
+            $x = $l.Replace('$env:RUNNER_TEMP', $env:RUNNER_TEMP)
+            $out.Add($x)
+          }
+          $out.Add('SectionEnd')
+          [System.IO.File]::WriteAllLines("$env:RUNNER_TEMP\check.nsi", $out, (New-Object System.Text.UTF8Encoding($true)))
+          Get-Content "$env:RUNNER_TEMP\check.nsi" | ForEach-Object { "nsi> $_" }
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 "$env:RUNNER_TEMP\check.nsi"
+          "makensis exit: $LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { throw "the installer script does not compile" }

@@ -57,12 +57,12 @@ static void progress(void) {
     if (g_count) pct = (unsigned)((g_total_files * 100ULL) / g_count);
     if (pct > 100) pct = 100;
     _fseeki64(g_prog, 0, SEEK_SET);
-    fprintf(g_prog, "%u", pct);
+    fprintf(g_prog, "%u\n", pct);
     fflush(g_prog);
 }
 
 static void die(const char *m) {
-    if (g_prog) { _fseeki64(g_prog, 0, SEEK_SET); fprintf(g_prog, "-1"); fflush(g_prog); }
+    if (g_prog) { _fseeki64(g_prog, 0, SEEK_SET); fprintf(g_prog, "-1\n"); fflush(g_prog); }
     logf_("FATAL %s (winerr %lu)", m, GetLastError());
     fprintf(stderr, "stub: %s (err %lu)\n", m, GetLastError());
     ExitProcess(2);
